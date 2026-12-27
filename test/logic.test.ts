@@ -41,7 +41,7 @@ test('pins, unknown fields and the account taken off', () => {
   assert.deepEqual(seed.rows.map((r) => [r.time, r.format, r.format_given, r.title]), [['09:00', 'video_pin', false, undefined], ['09:00', 'pin', true, 'T']])
   assert.equal(seed.skipped, 1)
   assert.deepEqual(seed.unknown, ['description'])
-  assert.throws(() => readSeed(JSON.stringify([{ ...row, format: 'reel' }])), /формат «reel»/)
+  assert.throws(() => readSeed(JSON.stringify([{ ...row, format: 'clip' }])), /формат «clip»/)
   assert.throws(() => readSeed(JSON.stringify([{ ...row, link: 'javascript:alert(1)' }])), /не ссылка/)
   assert.equal(fitFormat('threads', 'video_pin'), 'reel')
   assert.equal(fitFormat('pinterest', 'text'), 'pin')
@@ -64,4 +64,13 @@ test('a plan with `planned` and `media` is read as a plan, and a strange file is
   assert.throws(() => read({ ...row, planned: '29.12.2026 19:00' }), /Запись 1: не дата «29.12.2026 19:00»/)
   assert.throws(() => read(row, { ...row, planned: undefined }), /Запись 2: нет даты/)
   assert.throws(() => read({ text: 'x' }), /Не похоже ни на план, ни на идеи/)
+})
+
+test('a pin with its fields inside the text and a format of another network', () => {
+  const pin = { account: 'pinterest', kind: 'about_cluppi', status: 'planned', planned: '2026-12-28 12:00', format: 'reel', text: 'One\n\nTitle: in the middle\n\nTwo\n\nTitle: T: 1\nBoard: B\nLink: https://cluppi.app' }
+  const seed = readSeed(JSON.stringify([pin, { ...pin, format: 'photo', title: 'Own', text: 'Text' }]))
+  assert.ok(seed.type === 'plan')
+  assert.deepEqual(seed.rows.map((r) => [r.account_id, r.format, r.title, r.board, r.link, r.text]), [
+    ['pinterest_cluppi', 'video_pin', 'T: 1', 'B', 'https://cluppi.app', 'One\n\nTitle: in the middle\n\nTwo'],
+    ['pinterest_cluppi', 'pin', 'Own', undefined, undefined, 'Text']])
 })

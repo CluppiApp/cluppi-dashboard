@@ -18,7 +18,7 @@
 ## Импорт плана
 Кнопка «Импорт JSON» в «Контент-плане» (и «Настройки»). Файл: список записей, как `plan-seed.json`.
 
-- Поля: `date`, `time`, `account`, `kind`, `status` обязательны; `text`, `media_note`, `hint`, `format`, `published_url`, `replies` по желанию. Поля, которого нет в записи, импорт у поста не меняет. Вместо `date` и `time` можно `planned` («2026-12-29 19:00»), вместо `media_note` можно `media`.
+- Поля: `date`, `time`, `account`, `kind`, `status` обязательны; `text`, `media_note`, `hint`, `format`, `published_url`, `replies` по желанию. Поля, которого нет в записи, импорт у поста не меняет. Вместо `date` и `time` можно `planned` («2026-12-29 19:00»), вместо `media_note` можно `media`. У пина `Title:`, `Board:` и `Link:` могут стоять последними строками текста.
 - Пин: `account` = `pinterest_cluppi`, `format` = `pin`, `video_pin` или `idea_pin`, `title` (до 100), `text` = описание (до 500), `link`, `board`.
 - Совпадение по `date` + `time` + `account` обновляет пост. Не трогает: вышедшие посты, если в файле они ещё не вышли, и посты, которые владелец перенёс на другое время. Ничего не удаляет.
 - Записи Instagram @blind_designer_ из старых файлов пропускаются: аккаунт удалён.

@@ -1,5 +1,5 @@
 import type { Format } from './domain.ts'
-import { fitFormat, formatsOf, IDEA_FORMATS, isWebLink, KINDS, STATUSES } from './domain.ts'
+import { FORMATS, fitFormat, formatsOf, IDEA_FORMATS, isWebLink, KINDS, STATUSES } from './domain.ts'
 
 const ACCOUNTS = ['threads_personal', 'threads_cluppi', 'instagram_cluppi',
   'tiktok_personal', 'x_personal', 'linkedin_personal', 'snapchat', 'pinterest_cluppi']
@@ -69,6 +69,14 @@ export function prepareIdeas(rows: Raw[]) {
   })
 }
 
+/** A pin may carry its title, board and link as the last lines of the text, and the format of another network. */
+function pinFields(r: Raw) {
+  const lines = str(r.text).trimEnd().split('\n')
+  for (let m; (m = lines.at(-1)?.match(/^(Title|Board|Link):\s*(.+)$/)) && !(m[1].toLowerCase() in r); lines.pop()) r[m[1].toLowerCase()] = m[2].trim()
+  if ('text' in r) r.text = lines.join('\n').trimEnd()
+  if (str(r.format) in FORMATS) r.format = fitFormat('pinterest', r.format as Format)
+}
+
 /** Some plans keep the day and the time together in `planned`, and the media in `media`. */
 function usual({ planned, media, ...r }: Raw): Raw {
   if (planned !== undefined && !('date' in r)) {
@@ -76,6 +84,8 @@ function usual({ planned, media, ...r }: Raw): Raw {
     r.date = m ? m[1] : planned
     r.time = m?.[2] ?? ''
   }
+  if (r.account === 'pinterest') r.account = 'pinterest_cluppi'
+  if (r.account === 'pinterest_cluppi') pinFields(r)
   if (media !== undefined && !('media_note' in r)) r.media_note = Array.isArray(media) ? media.map(str).filter(Boolean).join(', ') : media
   return r
 }
