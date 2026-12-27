@@ -43,7 +43,7 @@ export async function handle(req: Request, deps: Deps): Promise<Response> {
     if (body.action === 'connect') {
       const token = String(body.token ?? '').trim()
       if (!/^[\w-]{20,}$/.test(token)) return reply(400, { error: 'Это не похоже на токен' })
-      const { username } = await metaClient(account.platform, token, deps.fetch).me()
+      const { username } = await metaClient(account.platform, token, deps.fetch, account.username).me()
       if (username !== account.username) return reply(400, { error: `Это токен аккаунта @${username}, а нужен @${account.username}` })
       await deps.rpc('connection_save', { ...who, p_token: token, p_username: username })
       return reply(200, { ok: true })
@@ -69,14 +69,16 @@ export async function handle(req: Request, deps: Deps): Promise<Response> {
     const since = new Date(Date.now() - DAYS * 86_400_000).toISOString().slice(0, 10)
     const input = await deps.rpc('sync_input', { ...who, p_since: since })
     if (!input?.token) throw new MetaError('Аккаунт не подключён')
-    let meta = metaClient(account!.platform, input.token, deps.fetch)
+    let meta = metaClient(account!.platform, input.token, deps.fetch, account!.username)
 
     // Weekly, long before the 60 days end. A failure here must not stop the numbers.
     if (Date.now() - Date.parse(input.refreshed_at) > 7 * 86_400_000) {
       try {
         const fresh = await meta.refresh()
-        await deps.rpc('token_refreshed', { ...who, p_token: fresh.token, p_seconds: fresh.seconds })
-        meta = metaClient(account!.platform, fresh.token, deps.fetch)
+        if (fresh) {
+          await deps.rpc('token_refreshed', { ...who, p_token: fresh.token, p_seconds: fresh.seconds })
+          meta = metaClient(account!.platform, fresh.token, deps.fetch, account!.username)
+        }
       } catch (e) { console.error('refresh', id, (e as Error).message) }
     }
 

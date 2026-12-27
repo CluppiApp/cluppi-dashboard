@@ -21,7 +21,7 @@ function ConnectionRow({ account }: { account: Account }) {
       {c && <p class="muted">
         {c.synced_at ? `Обновлён ${when(c.synced_at)}` : 'Ещё не обновлялся'}
         {c.result && `: постов ${c.result.posts}, отмечено вышедшими ${c.result.marked}, добавлено мимо плана ${c.result.added}${c.result.missed ? `, без цифр ${c.result.missed}` : ''}`}.
-        {' '}{c.expires_at ? `Токен до ${dayMonth(kyivFromISO(c.expires_at).day)}, продлевается сам.` : 'Токен продлится сам через неделю.'}
+        {' '}{c.expires_at ? `Токен до ${dayMonth(kyivFromISO(c.expires_at).day)}, продлевается сам.` : 'Новый токен понадобится, только если здесь появится ошибка.'}
       </p>}
       {c?.error && <p class="error">{c.error}</p>}
       {(open || !c) && <form class="ref" onSubmit={(e) => {

@@ -1,5 +1,5 @@
 // Answers as the documentation of Threads and Instagram describes them.
-export const TOKEN = { threads_cluppi: 'THtokenTHtokenTHtoken01', instagram_cluppi: 'IGtokenIGtokenIGtoken01' }
+export const TOKEN = { threads_cluppi: 'THtokenTHtokenTHtoken01', instagram_cluppi: 'IGtokenIGtokenIGtoken01', unified: 'EAAtokenEAAtokenEAAtoken01' }
 
 export interface FakePost { id: string; permalink: string; text: string; timestamp: string; media_type: string; numbers: Record<string, number> | null }
 
@@ -11,8 +11,12 @@ export function fakeMeta() {
     const kind = url.host.includes('threads') ? 'threads' : 'instagram'
     const token = url.searchParams.get('access_token')!
     state.calls.push(url.pathname)
-    if (state.dead || !token.startsWith(kind === 'threads' ? 'TH' : 'IG')) return fail(190, `Error validating ${token}`)
+    const unified = url.host === 'graph.facebook.com'
+    if (state.dead || !token.startsWith(unified ? 'EAA' : kind === 'threads' ? 'TH' : 'IG')) return fail(190, `Error validating ${token}`)
     if (version === 'refresh_access_token') return Response.json({ access_token: `${token}-new`, token_type: 'bearer', expires_in: 5183944 })
+    if (unified && a === 'me') return b === 'assigned_instagram_accounts'
+      ? Response.json({ data: [{ id: '16', username: 'someone.else' }, { id: '17', username: 'cluppi.app' }] }) : fail(100, 'the system user, not the account')
+    if (unified && a === '17' && !b) return Response.json({ id: '17', username: 'cluppi.app', followers_count: state.followers })
     if (a === 'me' && !b) return Response.json(kind === 'threads' ? { id: '1', username: 'cluppi.app' } : { data: [{ user_id: '1', username: 'cluppi.app', followers_count: state.followers }] })
     if (b === 'threads_insights') return Response.json({ data: [{ name: 'followers_count', total_value: { value: state.followers } }] })
     const list = state[kind]

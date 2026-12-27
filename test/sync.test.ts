@@ -24,10 +24,11 @@ test('a post of the plan is found by id, by link, then by the same text nearby',
   const m = (id: string, text: string, at = '2027-01-02T10:00:00.000Z'): Media => ({ id, text, at, permalink: `https://www.threads.com/@a/post/${id}`, format: 'text' })
   const p = (id: string, text: string, more: Partial<PlanPost> = {}): PlanPost => ({ id, text, date: '2027-01-02', status: 'planned', published_url: null, external_id: null, ...more })
   const found = match(
-    [m('A', 'x'), m('B', 'changed on the way'), m('C', 'Hello,  world 🔔 again'), m('D', 'short'), m('E', 'Hello, world again')],
+    [m('A', 'x'), m('B', 'changed on the way'), m('C', 'Hello,  world 🔔 again'), m('D', 'short'), m('E', 'Hello, world again'), m('F', 'Shared by hand already'), m('G', 'Went out before, same words')],
     [p('1', 'other', { external_id: 'A' }), p('2', 'old', { published_url: 'https://www.threads.net/@a/post/B?x=1' }), p('3', 'Hello world — again!'),
+      p('6', 'Shared by hand already', { status: 'published', published_url: 'https://www.threads.com/share/Fk_6V' }), p('7', 'Went out before, same words', { published_url: 'https://www.threads.com/@a/post/OLD' }),
       p('4', 'short'), p('5', 'Hello world again', { date: '2027-01-20' })])
-  assert.deepEqual(Object.fromEntries(found), { A: '1', B: '2', C: '3' })
+  assert.deepEqual(Object.fromEntries(found), { A: '1', B: '2', C: '3', F: '6' })
 })
 
 test('a stranger, a wrong token and a wrong account are refused', async () => {
@@ -96,6 +97,15 @@ test('Instagram: other names of numbers, and no captions when refused', async ()
   assert.equal((await call({ action: 'sync', account_id: 'instagram_cluppi' })).status, 200)
   assert.deepEqual(await rows(`select views, reach, saves, format, text from posts join post_metrics on post_id = id where account_id = 'instagram_cluppi'`),
     [{ views: 90, reach: 70, saves: 4, format: 'reel', text: '' }])
+})
+
+test('Instagram with Unified login: another host, the account found by name, no renewal', async () => {
+  meta.instagram = [{ id: 'U1', text: 'Unified', permalink: 'https://www.instagram.com/p/U1/', timestamp: ago(1), media_type: 'IMAGE', numbers: { views: 7, reach: 6, likes: 5, comments: 1, saved: 4, shares: 2 } }]
+  assert.equal((await call({ action: 'connect', account_id: 'instagram_cluppi', token: TOKEN.unified })).status, 200)
+  await db.client.query(`update connections set refreshed_at = now() - interval '8 days'`)
+  assert.equal((await call({ action: 'sync', account_id: 'instagram_cluppi' })).body.posts, 1)
+  assert.deepEqual(await rows(`select views, saves, format from posts join post_metrics on post_id = id where external_id = 'U1'`), [{ views: 7, saves: 4, format: 'photo' }])
+  assert.ok(meta.calls.includes('/v27.0/17/media') && !meta.calls.some((c) => c.includes('refresh')))
 })
 
 test('the token and its functions are closed to the site; strangers see no connections', async () => {
