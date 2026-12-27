@@ -16,7 +16,6 @@
     "tus-js-client": "^4.3.1"
   },
   "devDependencies": {
-    "@preact/preset-vite": "^2.10.6",
     "embedded-postgres": "^19.0.0-beta.20",
     "pg": "^8.23.1",
     "puppeteer-core": "^26.3.0",

@@ -1,9 +1,8 @@
 project_id = "cluppi-dashboard"
 
 [auth]
-# Replace with the GitHub Pages address when it is known.
-site_url = "http://localhost:5173"
-additional_redirect_urls = ["http://localhost:5173/"]
+site_url = "https://cluppiapp.github.io/cluppi-dashboard/"
+additional_redirect_urls = ["https://cluppiapp.github.io/cluppi-dashboard/", "http://localhost:5173/"]
 # Only the owner's account exists: it is invited by hand, nobody can sign up.
 enable_signup = false
 

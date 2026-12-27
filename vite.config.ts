@@ -1,5 +1,4 @@
 import { defineConfig } from 'vite'
-import preact from '@preact/preset-vite'
 
-// Relative base: the site works under any GitHub Pages path.
-export default defineConfig({ base: './', plugins: [preact()] })
+// Relative base: the site works under any GitHub Pages path. JSX is set up in tsconfig.json.
+export default defineConfig({ base: './' })
