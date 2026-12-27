@@ -10,9 +10,10 @@ export function TextArea({ value, onInput, label, placeholder, class: cls = '' }
 }) {
   const ref = useRef<HTMLTextAreaElement>(null)
   const fit = () => {
-    const el = ref.current!
+    const el = ref.current
+    if (!el) return // the last call of the watcher comes after the field is gone
     el.style.height = 'auto'
-    el.style.height = `${el.scrollHeight}px`
+    el.style.height = `${el.scrollHeight + el.offsetHeight - el.clientHeight}px` // with the border
   }
   useLayoutEffect(fit, [value])
   useEffect(() => {
