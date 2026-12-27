@@ -211,7 +211,7 @@ test('the site, from the login to the numbers', { skip }, async (t) => {
     await shot('ideas')
     await press('В план', '.card')
     await press('Поставить в план')
-    await see('Уже в плане 1')
+    await see('В плане 1')
     assert.equal((await sql('select 1 from ideas join posts on posts.id = ideas.post_id')).length, 1)
   })
 
@@ -260,6 +260,36 @@ test('the site, from the login to the numbers', { skip }, async (t) => {
     assert.ok(file.posts.length > 70 && file.posts.some((p: any) => p.numbers?.views === 1300))
   })
 
+  await t.test('trends: a link is saved once, own hits come from the numbers, a trend goes to the plan', async () => {
+    await page.goto(`${base}#/ideas`)
+    await press('Тренды')
+    await see('Что заходит у нас')
+    const add = async (text: string, kind = 'post') => {
+      await page.locator('.add-trend input').fill(text)
+      await page.select('.add-trend select', kind)
+      await press('Сохранить', '.add-trend')
+    }
+    await add('https://vm.tiktok.com/abc', 'sound')
+    await see('Тренд сохранён')
+    await see('TikTok · сохранён сегодня')
+    await add('https://vm.tiktok.com/abc')
+    await see('Эта ссылка уже сохранена')
+    await add('Списки вместо голосовых', 'topic')
+    await page.waitForFunction(() => document.querySelectorAll('.card').length === 2)
+    assert.deepEqual(await sql(`select trend, title, ref_url from ideas where trend is not null order by created_at`),
+      [{ trend: 'sound', title: '', ref_url: 'https://vm.tiktok.com/abc' }, { trend: 'topic', title: 'Списки вместо голосовых', ref_url: null }])
+    await sql(`update post_metrics set views = 9000 where post_id = (select post_id from post_metrics join posts on id = post_id where account_id = 'threads_cluppi' and published_at > now() - interval '9 days' order by published_at limit 1)`)
+    await page.goto('about:blank'); await page.goto(`${base}#/ideas`)
+    await press('Тренды')
+    await press('Повторить', '.rising')
+    await see('Уже в трендах')
+    await shot('trends')
+    await press('В план', '.card')
+    await press('Поставить в план')
+    await see('В плане 2')
+    assert.equal((await sql(`select 1 from ideas join posts on posts.id = ideas.post_id where trend is not null`)).length, 1)
+  })
+
   await t.test('phone: no sideways scroll in any section', async () => {
     await page.setViewport({ width: 390, height: 844, isMobile: true, hasTouch: true, deviceScaleFactor: 2 })
     for (const section of ['plan', 'ideas', 'files', 'stats', 'settings']) {
@@ -269,6 +299,11 @@ test('the site, from the login to the numbers', { skip }, async (t) => {
       assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), section)
       await shot(`phone-${section}`)
     }
+    await page.goto(`${base}#/ideas`)
+    await press('Тренды')
+    await page.waitForSelector('.add-trend')
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'trends')
+    await shot('phone-trends')
   })
 
   assert.deepEqual(errors, [])

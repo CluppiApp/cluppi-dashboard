@@ -1,5 +1,5 @@
-import { kyivFromISO, weekStart } from './dates.ts'
-import { engagement, FORMATS, KINDS, type Metrics, type Post, type Reply } from './domain.ts'
+import { daysBetween, kyivFromISO, weekStart } from './dates.ts'
+import { engagement, FORMATS, KINDS, TREND_DAYS, TRENDS, type Idea, type Metrics, type Post, type Reply } from './domain.ts'
 
 export interface Row { post: Post; m: Metrics | undefined; day: string; hour: number | null; week: string; media: boolean }
 
@@ -32,6 +32,18 @@ export function summary(rows: Row[]) {
 export const LONG = 150
 export const FEW = 5 // fewer posts than this prove nothing
 
+export interface Rising { row: Row; times: number }
+/** Fresh posts with at least twice the median views of their own account: three of each, the best first. */
+export function rising(rows: Row[], today: string): Rising[] {
+  const byAccount = new Map<string, Row[]>()
+  for (const r of rows) if (r.m?.views != null) byAccount.set(r.post.account_id, [...(byAccount.get(r.post.account_id) ?? []), r])
+  return [...byAccount.values()].filter((own) => own.length >= FEW).flatMap((own) => {
+    const usual = Math.max(1, median(own.map((r) => r.m!.views!))!)
+    return own.map((row) => ({ row, times: row.m!.views! / usual }))
+      .filter(({ row, times }) => times >= 2 && daysBetween(row.day, today) <= TREND_DAYS).sort((a, b) => b.times - a.times).slice(0, 3)
+  }).sort((a, b) => b.times - a.times)
+}
+
 const SPLITS: { name: string; of: (r: Row) => string | null; order?: string[] }[] = [
   { name: 'Длина текста', of: (r) => ([...r.post.text].length <= LONG ? `До ${LONG} символов` : `Длиннее ${LONG}`) },
   { name: 'Медиа', of: (r) => (r.media ? 'С медиа' : 'Без медиа') },
@@ -54,7 +66,7 @@ export function comparisons(rows: Row[], by: Measure) {
 }
 
 /** The file for writing the next plan: every post of the week with its texts and numbers. */
-export function weekExport(week: string, posts: Post[], rows: Row[], replies: Map<string, Reply[]>, pairs: { post_a: string; post_b: string }[], followers: unknown) {
+export function weekExport(week: string, posts: Post[], rows: Row[], replies: Map<string, Reply[]>, pairs: { post_a: string; post_b: string }[], followers: unknown, ideas: Idea[]) {
   const byId = new Map(rows.map((r) => [r.post.id, r]))
   const inWeek = posts.filter((p) => (byId.get(p.id)?.week ?? weekStart(p.date)) === week)
   return {
@@ -62,6 +74,7 @@ export function weekExport(week: string, posts: Post[], rows: Row[], replies: Ma
     time_zone: 'Europe/Kyiv',
     about: 'engagement = (likes + comments + reposts + saves) / views. Threads replies are in comments. null: no number, not zero.',
     followers,
+    trends: ideas.filter((i) => i.trend && !i.post_id).map((i) => ({ what: TRENDS[i.trend!], title: i.title, note: i.note, url: i.ref_url, saved: kyivFromISO(i.created_at).day })),
     posts: inWeek.map((p) => {
       const r = byId.get(p.id), at = p.published_at ? kyivFromISO(p.published_at) : null
       const { views, reach, likes, comments, reposts, saves, shares, quotes } = r?.m ?? {} as Partial<Metrics>

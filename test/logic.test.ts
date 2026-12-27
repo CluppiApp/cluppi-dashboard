@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { addDays, kyivFromISO, kyivToISO, weekStart } from '../src/lib/dates.ts'
-import { engagement, fitFormat, isWebLink } from '../src/lib/domain.ts'
+import { engagement, fitFormat, isWebLink, networkOf } from '../src/lib/domain.ts'
 import { formatFromNote, readSeed } from '../src/lib/seed.ts'
 
 test('Kyiv time, winter, summer and the days of the change', () => {
@@ -48,6 +48,7 @@ test('pins, unknown fields and the account taken off', () => {
 })
 
 test('engagement and links', () => {
+  assert.deepEqual(['https://vm.tiktok.com/x', 'https://www.threads.com/@a/post/1', 'https://nottiktok.com/x', 'https://x.com.evil.io', null].map(networkOf), ['TikTok', 'Threads', null, null, null])
   assert.equal(engagement({ views: 200, likes: 10, comments: 4, reposts: 1, saves: 5, shares: 99 }), 0.1)
   assert.equal(engagement({ views: 0, likes: 3 }), null)
   assert.equal(isWebLink('javascript:alert(1)'), false)

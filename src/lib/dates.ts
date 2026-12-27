@@ -25,6 +25,9 @@ export function kyivToISO(day: string, time: string): string {
   return new Date(at).toISOString()
 }
 
+/** Whole days between two days. */
+export const daysBetween = (from: string, to: string) => Math.round((Date.parse(to) - Date.parse(from)) / 86_400_000)
+
 export function addDays(day: string, n: number): string {
   const d = new Date(`${day}T00:00:00Z`)
   d.setUTCDate(d.getUTCDate() + n)

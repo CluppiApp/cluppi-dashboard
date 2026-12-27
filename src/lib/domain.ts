@@ -14,7 +14,7 @@ export interface Post {
 export interface Reply { id: string; post_id: string; position: number; label: string; text: string }
 export interface Idea {
   id: string; title: string; account_id: AccountId | null; format: string; note: string
-  ref_url: string | null; post_id: string | null; created_at: string
+  ref_url: string | null; post_id: string | null; created_at: string; trend: string | null
 }
 export interface FileRow { id: string; path: string; name: string; mime: string; size: number; created_at: string }
 export interface Attachment {
@@ -65,6 +65,17 @@ export function fitFormat(platform: string, format: Format): Format {
 export const IDEA_FORMATS: Record<string, string> = {
   idea: 'Идея', reel: 'Рилс / видео', photo: 'Фото', photo_series: 'Серия фото', carousel: 'Карусель',
   story: 'Сторис', text: 'Текст', test: 'Тест', media_todo: 'Нужны файлы',
+}
+export const TRENDS: Record<string, string> = { post: 'Пост', sound: 'Звук', format: 'Формат', topic: 'Тема' }
+/** After this many days a trend may have cooled down. */
+export const TREND_DAYS = 14
+/** The network a link leads to. */
+export function networkOf(link: string | null): string | null {
+  const host = link?.match(/^https?:\/\/([^/?#:]+)/i)?.[1].toLowerCase() ?? ''
+  const is = (...names: string[]) => names.some((n) => host === n || host.endsWith(`.${n}`))
+  return is('threads.com', 'threads.net') ? 'Threads' : is('instagram.com') ? 'Instagram' : is('tiktok.com') ? 'TikTok'
+    : is('x.com', 'twitter.com') ? 'X' : is('linkedin.com') ? 'LinkedIn' : is('snapchat.com') ? 'Snapchat'
+      : is('pinterest.com', 'pin.it') ? 'Pinterest' : is('youtube.com', 'youtu.be') ? 'YouTube' : null
 }
 export const PLATFORMS: Record<string, string> = {
   threads: 'Threads', instagram: 'Instagram', tiktok: 'TikTok', x: 'X', linkedin: 'LinkedIn', snapchat: 'Snapchat', pinterest: 'Pinterest',

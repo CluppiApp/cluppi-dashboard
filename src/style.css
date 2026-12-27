@@ -157,6 +157,17 @@ progress { width: 90px; accent-color: var(--accent); }
 .empty { padding: 20vh 24px; display: grid; justify-items: center; gap: 16px; text-align: center; }
 .login { min-height: 100dvh; width: min(360px, calc(100vw - 48px)); margin: auto; display: grid; align-content: center; gap: 16px; }
 
+/* Trends */
+.add-trend { display: flex; flex-wrap: wrap; gap: 8px; }
+.add-trend input { flex: 1 1 260px; width: auto; }
+.add-trend select, .trend select { width: auto; }
+.trend select { min-height: 36px; padding: 4px 10px; font-size: 14px; font-weight: 700; }
+.rising { display: grid; gap: 12px; }
+.rising li { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.rising li > div { flex: 1 1 260px; min-width: 0; overflow-wrap: anywhere; }
+.rising b, .rising span { display: block; }
+.rising a { display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 0 14px; border-radius: 12px; background: var(--inset); color: var(--soft); font-size: 14px; font-weight: 700; text-decoration: none; }
+
 /* Statistics: one colour for all marks, the words carry the names. */
 .filters { display: flex; flex-wrap: wrap; gap: 8px; }
 .filters select { width: auto; max-width: 100%; }

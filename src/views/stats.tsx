@@ -4,7 +4,7 @@ import { addDays, dayLong, dayMonth, kyivNow, weekStart } from '../lib/dates.ts'
 import { accountName, engagement, FORMATS, KINDS, type Post } from '../lib/domain.ts'
 import { comparisons, FEW, measureOf, outRows, summary, weekExport, type Measure, type Row } from '../lib/stats.ts'
 import {
-  abTests, accountById, accountDays, accounts, attachmentsByOwner, attempt, connections, linkAb, metricsByPost, postById, posts,
+  abTests, accountById, accountDays, accounts, attachmentsByOwner, attempt, connections, ideas, linkAb, metricsByPost, postById, posts,
   repliesByPost, say, syncAll, syncing, unlinkAb,
 } from '../lib/store.ts'
 import { accountOptions, copyText, Dialog, Select } from '../ui/controls.tsx'
@@ -243,12 +243,12 @@ function ExportWeek({ weeks, rows }: { weeks: string[]; rows: Row[] }) {
   const make = () => {
     const end = addDays(w, 6)
     const followers = accountDays.value.filter((d) => d.day >= w && d.day <= end).map(({ account_id, day, followers }) => ({ account: account_id, day, followers }))
-    return JSON.stringify(weekExport(w, posts.value, rows, repliesByPost.value, abTests.value, followers), null, 1)
+    return JSON.stringify(weekExport(w, posts.value, rows, repliesByPost.value, abTests.value, followers, ideas.value), null, 1)
   }
   return (
     <section class="tile">
       <h3>Выгрузить для Claude</h3>
-      <p class="muted">Все посты недели с текстами и цифрами, чтобы по ним писать следующий план.</p>
+      <p class="muted">Все посты недели с текстами и цифрами и сохранённые тренды, чтобы по ним писать следующий план.</p>
       <div class="filters">
         <Select label="Неделя выгрузки" value={w} options={Object.fromEntries(weeks.map((x) => [x, weekName(x)]))} onChange={setChosen} />
         <button type="button" class="primary" onClick={() => {
