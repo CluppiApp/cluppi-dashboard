@@ -1,0 +1,41 @@
+import assert from 'node:assert/strict'
+import { test } from 'node:test'
+import { addDays, kyivFromISO, kyivToISO, weekStart } from '../src/lib/dates.ts'
+import { engagement, isWebLink } from '../src/lib/domain.ts'
+import { formatFromNote, readSeed } from '../src/lib/seed.ts'
+
+test('Kyiv time, winter, summer and the days of the change', () => {
+  assert.equal(kyivToISO('2026-12-27', '16:00'), '2026-12-27T14:00:00.000Z')
+  assert.equal(kyivToISO('2027-07-01', '00:30'), '2027-06-30T21:30:00.000Z')
+  for (const [d, t] of [['2027-03-28', '02:30'], ['2027-03-28', '04:30'], ['2027-10-31', '02:30'], ['2027-10-31', '05:00']])
+    assert.deepEqual(kyivFromISO(kyivToISO(d, t)), { day: d, time: t })
+})
+
+test('weeks start on Monday, across the year', () => {
+  assert.equal(weekStart('2027-01-03'), '2026-12-28')
+  assert.equal(weekStart('2026-12-28'), '2026-12-28')
+  assert.equal(addDays('2026-12-31', 1), '2027-01-01')
+})
+
+test('the format is read from the note', () => {
+  const cases = {
+    'текст': 'text', 'без ролика': 'text', 'тред из 6 постов': 'text', '—': 'text', '': 'text',
+    'текст (или ролик place EN, если сделаешь)': 'text', 'живая иконка cluppi-icon-live в первом ответе': 'text',
+    'картинка из 4 иконок, собираешь ты': 'photo', 'фото готово: You said [tomorrow]': 'photo',
+    'карусель 6 слайдов: 5 ways': 'carousel', 'сторис, живая иконка + стикер': 'story',
+    'закреплённые сторис «Hi», 6 кадров 9:16': 'story', 'живая иконка': 'reel', 'рилс 9:16': 'reel',
+    'place, нужен 9:16 EN': 'reel', '4x5 EN': 'reel', 'первый ролик-объяснялка': 'reel',
+  }
+  for (const [note, format] of Object.entries(cases)) assert.equal(formatFromNote(note), format, note)
+})
+
+test('a broken seed is refused with the place of the fault', () => {
+  assert.throws(() => readSeed('{'), /JSON/)
+  assert.throws(() => readSeed('[{"date":"2027-01-01","account":"nope","kind":"light","status":"planned"}]'), /Запись 1.*nope/)
+})
+
+test('engagement and links', () => {
+  assert.equal(engagement({ views: 200, likes: 10, comments: 4, reposts: 1, saves: 5, shares: 99 }), 0.1)
+  assert.equal(engagement({ views: 0, likes: 3 }), null)
+  assert.equal(isWebLink('javascript:alert(1)'), false)
+})

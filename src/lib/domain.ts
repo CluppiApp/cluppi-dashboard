@@ -1,0 +1,73 @@
+export type AccountId = string
+export type Status =
+  | 'idea' | 'planned' | 'needs_media' | 'ready' | 'scheduled' | 'published' | 'waiting_app_review' | 'failed'
+export type Kind = 'about_cluppi' | 'light' | 'topic_only'
+export type Format = 'text' | 'photo' | 'carousel' | 'reel' | 'story'
+
+export interface Account { id: AccountId; platform: string; handle: string; lang: string; sort: number }
+export interface Post {
+  id: string; account_id: AccountId; date: string; time: string | null; time_note: string
+  kind: Kind; format: Format; text: string; media_note: string; hint: string; status: Status
+  published_url: string | null; published_at: string | null
+}
+export interface Reply { id: string; post_id: string; position: number; label: string; text: string }
+export interface Idea {
+  id: string; title: string; account_id: AccountId | null; format: string; note: string
+  ref_url: string | null; post_id: string | null; created_at: string
+}
+export interface FileRow { id: string; path: string; name: string; mime: string; size: number; created_at: string }
+export interface Attachment {
+  id: string; file_id: string; post_id: string | null; reply_id: string | null; idea_id: string | null; position: number
+}
+export interface Metrics {
+  post_id: string; captured_on: string; source: string
+  views: number | null; likes: number | null; comments: number | null
+  reposts: number | null; saves: number | null; shares: number | null
+}
+
+export const STATUSES: Record<Status, string> = {
+  idea: 'Идея',
+  planned: 'В плане',
+  needs_media: 'Нужен файл',
+  ready: 'Готов',
+  scheduled: 'Запланирован в соцсети',
+  waiting_app_review: 'Ждёт App Store',
+  published: 'Вышел',
+  failed: 'Ошибка',
+}
+export const KINDS: Record<Kind, string> = { about_cluppi: 'Про Cluppi', light: 'Лёгкий', topic_only: 'Только тема' }
+export const FORMATS: Record<Format, string> = {
+  text: 'Текст', photo: 'Фото', carousel: 'Карусель', reel: 'Рилс / видео', story: 'Сторис',
+}
+export const IDEA_FORMATS: Record<string, string> = {
+  idea: 'Идея', reel: 'Рилс / видео', photo: 'Фото', photo_series: 'Серия фото', carousel: 'Карусель',
+  story: 'Сторис', text: 'Текст', test: 'Тест', media_todo: 'Нужны файлы',
+}
+export const PLATFORMS: Record<string, string> = {
+  threads: 'Threads', instagram: 'Instagram', tiktok: 'TikTok', x: 'X', linkedin: 'LinkedIn', snapchat: 'Snapchat',
+}
+/** Characters a post may have, where the network has a hard limit. */
+export const TEXT_LIMITS: Record<string, number> = { threads: 500, x: 280, instagram: 2200 }
+
+export const METRIC_NAMES = {
+  views: 'Просмотры', likes: 'Лайки', comments: 'Комментарии', reposts: 'Репосты', saves: 'Сохранения', shares: 'Отправки',
+} as const
+export type MetricKey = keyof typeof METRIC_NAMES
+
+/** (likes + comments + reposts + saves) / views, as the brief defines it. */
+export function engagement(m: Partial<Metrics>): number | null {
+  if (!m.views) return null
+  return ((m.likes ?? 0) + (m.comments ?? 0) + (m.reposts ?? 0) + (m.saves ?? 0)) / m.views
+}
+
+export const accountName = (a: Account) =>
+  a.handle === PLATFORMS[a.platform] ? a.handle : `${PLATFORMS[a.platform]} ${a.handle}`
+
+export const byTime = (a: Post, b: Post) =>
+  a.date.localeCompare(b.date) || (a.time ?? '99').localeCompare(b.time ?? '99') || a.account_id.localeCompare(b.account_id)
+
+/** The owner's rule: the first reply with the App Store link carries the video of the live icon. */
+export const LIVE_ICON = /cluppi[-_ ]icon[-_ ]live/i
+export const hasStoreLink = (text: string) => /apps\.apple\.com\//i.test(text)
+
+export const isWebLink = (s: string) => /^https?:\/\/\S+\.\S+/i.test(s)

@@ -1,0 +1,12 @@
+project_id = "cluppi-dashboard"
+
+[auth]
+# Replace with the GitHub Pages address when it is known.
+site_url = "http://localhost:5173"
+additional_redirect_urls = ["http://localhost:5173/"]
+# Only the owner's account exists: it is invited by hand, nobody can sign up.
+enable_signup = false
+
+[auth.email]
+# This switch is the email login itself, not the sign-up.
+enable_signup = true

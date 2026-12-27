@@ -1,0 +1,11 @@
+node_modules/
+dist/
+.env
+.env.*
+!.env.example
+.DS_Store
+.test-db/
+supabase/.temp/
+supabase/.branches/
+# The plan and the ideas are unpublished content: they are imported in the browser, never committed.
+seed/

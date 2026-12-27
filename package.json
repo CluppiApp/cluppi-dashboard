@@ -1,0 +1,26 @@
+{
+  "name": "cluppi-dashboard",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "test": "node --test test/*.test.ts",
+    "stand": "node test/stand.ts"
+  },
+  "dependencies": {
+    "@fontsource-variable/nunito": "^6.0.0",
+    "@preact/signals": "^2.12.0",
+    "@supabase/supabase-js": "^2.121.0",
+    "preact": "^11.3.0",
+    "tus-js-client": "^4.3.1"
+  },
+  "devDependencies": {
+    "@preact/preset-vite": "^2.10.6",
+    "embedded-postgres": "^19.0.0-beta.20",
+    "pg": "^8.23.1",
+    "puppeteer-core": "^26.3.0",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.6"
+  }
+}
