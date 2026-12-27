@@ -31,6 +31,7 @@ const given = (r: Raw, key: string) => (key in r ? str(r[key]) : undefined)
 export function preparePlan(rows: Raw[]) {
   return rows.flatMap((r, i) => {
     if (REMOVED.includes(str(r.account))) return []
+    if (!r.date) fail(i, 'нет даты, нужно поле date или planned')
     if (!/^\d{4}-\d{2}-\d{2}$/.test(str(r.date))) fail(i, `не дата «${r.date}»`)
     if (!ACCOUNTS.includes(str(r.account))) fail(i, `неизвестный аккаунт «${r.account}»`)
     if (!(str(r.kind) in KINDS)) fail(i, `неизвестный тип «${r.kind}»`)
@@ -68,6 +69,17 @@ export function prepareIdeas(rows: Raw[]) {
   })
 }
 
+/** Some plans keep the day and the time together in `planned`, and the media in `media`. */
+function usual({ planned, media, ...r }: Raw): Raw {
+  if (planned !== undefined && !('date' in r)) {
+    const m = str(planned).trim().match(/^(\d{4}-\d{2}-\d{2})(?:[ T](\d{1,2}:\d{2})(?::\d{2})?)?$/)
+    r.date = m ? m[1] : planned
+    r.time = m?.[2] ?? ''
+  }
+  if (media !== undefined && !('media_note' in r)) r.media_note = Array.isArray(media) ? media.map(str).filter(Boolean).join(', ') : media
+  return r
+}
+
 /** Which of the two files this is: the plan has dates, the ideas have titles. */
 export function readSeed(text: string):
   | { type: 'plan'; rows: PlanRow[]; skipped: number; unknown: string[] }
@@ -76,10 +88,12 @@ export function readSeed(text: string):
   try { data = JSON.parse(text) } catch { throw new Error('Это не JSON') }
   if (!Array.isArray(data) || !data.length) throw new Error('В файле нет списка записей')
   if (data.some((r) => !r || typeof r !== 'object')) throw new Error('В файле не записи, а что-то другое')
-  if ('date' in data[0]) {
-    const rows = preparePlan(data)
-    const unknown = [...new Set(data.flatMap((r) => Object.keys(r)))].filter((k) => !PLAN_KEYS.includes(k))
-    return { type: 'plan', rows, skipped: data.length - rows.length, unknown }
+  const list: Raw[] = data.map(usual)
+  if (list.some((r) => 'date' in r)) {
+    const rows = preparePlan(list)
+    const unknown = [...new Set(list.flatMap((r) => Object.keys(r)))].filter((k) => !PLAN_KEYS.includes(k))
+    return { type: 'plan', rows, skipped: list.length - rows.length, unknown }
   }
-  return { type: 'ideas', rows: prepareIdeas(data) }
+  if (!list.some((r) => 'title' in r)) throw new Error('Не похоже ни на план, ни на идеи. Плану нужны поля date и time (или planned), идеям нужно поле title')
+  return { type: 'ideas', rows: prepareIdeas(list) }
 }

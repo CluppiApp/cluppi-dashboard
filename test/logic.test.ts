@@ -53,3 +53,15 @@ test('engagement and links', () => {
   assert.equal(engagement({ views: 0, likes: 3 }), null)
   assert.equal(isWebLink('javascript:alert(1)'), false)
 })
+
+test('a plan with `planned` and `media` is read as a plan, and a strange file is named so', () => {
+  const row = { account: 'instagram_cluppi', kind: 'about_cluppi', status: 'needs_media', format: 'reel', text: 'Pause', planned: '2026-12-29 19:00', media: 'a.mp4' }
+  const read = (...rows: object[]) => { const s = readSeed(JSON.stringify(rows)); assert.ok(s.type === 'plan'); return s }
+  const seed = read(row, { ...row, planned: '2026-12-30T09:05:00', media: ['a.mp4', 'b.mp4'] }, { ...row, planned: '2026-12-31' })
+  assert.deepEqual(seed.rows.map((r) => [r.date, r.time, r.media_note]),
+    [['2026-12-29', '19:00', 'a.mp4'], ['2026-12-30', '09:05', 'a.mp4, b.mp4'], ['2026-12-31', null, 'a.mp4']])
+  assert.deepEqual(seed.unknown, [])
+  assert.throws(() => read({ ...row, planned: '29.12.2026 19:00' }), /Запись 1: не дата «29.12.2026 19:00»/)
+  assert.throws(() => read(row, { ...row, planned: undefined }), /Запись 2: нет даты/)
+  assert.throws(() => read({ text: 'x' }), /Не похоже ни на план, ни на идеи/)
+})
