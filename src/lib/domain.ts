@@ -23,7 +23,18 @@ export interface Metrics {
   post_id: string; captured_on: string; source: string
   views: number | null; likes: number | null; comments: number | null
   reposts: number | null; saves: number | null; shares: number | null
+  quotes: number | null; reach: number | null
 }
+export interface Connection {
+  account_id: AccountId; username: string; connected_at: string; refreshed_at: string; expires_at: string | null
+  synced_at: string | null; error: string | null
+  result: { posts: number; missed: number; added: number; marked: number } | null
+}
+export interface AccountDay { account_id: AccountId; day: string; followers: number }
+export interface AbTest { id: string; post_a: string; post_b: string }
+
+/** The accounts whose numbers come from Meta by themselves. */
+export const isMeta = (a: Account) => a.platform === 'threads' || a.platform === 'instagram'
 
 export const STATUSES: Record<Status, string> = {
   idea: 'Идея',

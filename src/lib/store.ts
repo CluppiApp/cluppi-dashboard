@@ -1,5 +1,5 @@
 import { computed, signal, type Signal } from '@preact/signals'
-import type { Account, Attachment, FileRow, Idea, Metrics, Post, Reply } from './domain.ts'
+import { isMeta, type AbTest, type Account, type AccountDay, type Attachment, type Connection, type FileRow, type Idea, type Metrics, type Post, type Reply } from './domain.ts'
 import { supabase } from './supabase.ts'
 
 export const accounts = signal<Account[]>([])
@@ -9,6 +9,9 @@ export const ideas = signal<Idea[]>([])
 export const files = signal<FileRow[]>([])
 export const attachments = signal<Attachment[]>([])
 export const metrics = signal<Metrics[]>([])
+export const connections = signal<Connection[]>([])
+export const accountDays = signal<AccountDay[]>([])
+export const abTests = signal<AbTest[]>([])
 export const loaded = signal(false)
 
 const tables = { posts, replies, ideas, files, attachments } as const
@@ -52,13 +55,15 @@ const fixPost = (p: Post): Post => ({ ...p, time: p.time?.slice(0, 5) ?? null })
 
 export async function loadAll() {
   await flush()
-  const [a, p, r, i, f, t, m] = await Promise.all([
+  const [a, p, r, i, f, t, m, c, d, ab] = await Promise.all([
     all<Account>('accounts', 'sort'), all<Post>('posts', 'id'), all<Reply>('replies', 'position', 'id'),
     all<Idea>('ideas', 'created_at', 'id'), all<FileRow>('files', 'created_at', 'id'),
     all<Attachment>('attachments', 'position', 'id'), all<Metrics>('post_metrics', 'captured_on', 'post_id'),
+    all<Connection>('connections', 'account_id'), all<AccountDay>('account_days', 'day', 'account_id'), all<AbTest>('ab_tests', 'created_at', 'id'),
   ])
   accounts.value = a; posts.value = p.map(fixPost); replies.value = r; ideas.value = i
   files.value = f; attachments.value = t; metrics.value = m
+  connections.value = c; accountDays.value = d; abTests.value = ab
   loaded.value = true
 }
 
@@ -133,6 +138,7 @@ export async function remove(table: Table, id: string) {
     replies.value = replies.value.filter((r) => r.post_id !== id)
     attachments.value = attachments.value.filter((a) => a.post_id !== id && !(a.reply_id && gone.has(a.reply_id)))
     metrics.value = metrics.value.filter((m) => m.post_id !== id)
+    abTests.value = abTests.value.filter((t) => t.post_a !== id && t.post_b !== id)
     ideas.value = ideas.value.map((i) => (i.post_id === id ? { ...i, post_id: null } : i))
   }
   if (table === 'replies') attachments.value = attachments.value.filter((a) => a.reply_id !== id)
@@ -140,7 +146,7 @@ export async function remove(table: Table, id: string) {
   if (table === 'files') attachments.value = attachments.value.filter((a) => a.file_id !== id)
 }
 
-export async function saveMetrics(row: Omit<Metrics, 'source'>) {
+export async function saveMetrics(row: Omit<Metrics, 'source' | 'quotes' | 'reach'>) {
   const { data, error } = await supabase.from('post_metrics')
     .upsert({ ...row, source: 'manual' }, { onConflict: 'post_id,captured_on' }).select().single()
   if (error) throw error
@@ -166,6 +172,43 @@ export async function importRows(type: 'plan' | 'ideas', rows: unknown[]): Promi
   return data as number
 }
 
+// Statistics ---------------------------------------------------------------
+
+export async function callStats(body: { action: 'connect' | 'disconnect' | 'sync'; account_id: string; token?: string }) {
+  const { error } = await supabase.functions.invoke('stats', { body })
+  if (!error) return
+  const answer = await (error as { context?: Response }).context?.json?.().catch(() => null)
+  throw new Error(answer?.error ?? 'Сервер статистики не отвечает')
+}
+
+export const syncing = signal(false)
+/** Every connected account, one by one. Gives the names of those that failed. */
+export async function syncAll(only?: string): Promise<string[]> {
+  if (syncing.value) return []
+  syncing.value = true
+  const failed: string[] = []
+  try {
+    for (const c of connections.value.filter((x) => !only || x.account_id === only)) {
+      try { await callStats({ action: 'sync', account_id: c.account_id }) } catch { failed.push(c.account_id) }
+    }
+    await loadAll()
+  } finally { syncing.value = false }
+  return failed
+}
+
+export async function linkAb(one: string, two: string) {
+  const [post_a, post_b] = [one, two].sort()
+  if (abTests.value.some((t) => t.post_a === post_a && t.post_b === post_b)) return
+  const { data, error } = await supabase.from('ab_tests').insert({ post_a, post_b }).select().single()
+  if (error) throw error
+  abTests.value = [...abTests.value, data]
+}
+export async function unlinkAb(id: string) {
+  const { error } = await supabase.from('ab_tests').delete().eq('id', id)
+  if (error) throw error
+  abTests.value = abTests.value.filter((t) => t.id !== id)
+}
+
 // Lookups ------------------------------------------------------------------
 
 function groupBy<T>(rows: T[], key: (row: T) => string | null) {
@@ -177,6 +220,7 @@ function groupBy<T>(rows: T[], key: (row: T) => string | null) {
   return map
 }
 export const accountById = computed(() => new Map(accounts.value.map((a) => [a.id, a])))
+export const metaAccounts = computed(() => accounts.value.filter(isMeta))
 export const postById = computed(() => new Map(posts.value.map((p) => [p.id, p])))
 export const fileById = computed(() => new Map(files.value.map((f) => [f.id, f])))
 export const repliesByPost = computed(() => groupBy(replies.value, (r) => r.post_id))

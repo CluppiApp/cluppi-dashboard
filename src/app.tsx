@@ -10,12 +10,13 @@ import { Ideas } from './views/ideas.tsx'
 import { Login } from './views/login.tsx'
 import { Plan } from './views/plan.tsx'
 import { Settings } from './views/settings.tsx'
+import { Stats } from './views/stats.tsx'
 
-const SECTIONS: { id: string; name: string; icon: IconName; view?: () => preact.JSX.Element }[] = [
+const SECTIONS: { id: string; name: string; icon: IconName; view: () => preact.JSX.Element }[] = [
   { id: 'plan', name: 'Контент-план', icon: 'calendar', view: Plan },
   { id: 'ideas', name: 'Идеи', icon: 'bulb', view: Ideas },
   { id: 'files', name: 'Файлы', icon: 'image', view: Files },
-  { id: 'stats', name: 'Статистика', icon: 'chart' }, // stage 2
+  { id: 'stats', name: 'Статистика', icon: 'chart', view: Stats },
   { id: 'settings', name: 'Настройки', icon: 'gear', view: Settings },
 ]
 
@@ -44,15 +45,13 @@ export function App() {
   if (session === undefined) return null
   if (!session) return <Login />
 
-  const section = SECTIONS.find((s) => s.id === route.value && s.view) ?? SECTIONS[0]
-  const View = section.view!
+  const section = SECTIONS.find((s) => s.id === route.value) ?? SECTIONS[0]
+  const View = section.view
   return (
     <div class="shell">
       <nav class="side" aria-label="Разделы">
         <div class="brand"><img src="./icon.png" alt="" width="36" height="36" /><b>Cluppi</b></div>
-        {SECTIONS.map((s) => s.view
-          ? <a key={s.id} href={`#/${s.id}`} aria-current={s.id === section.id ? 'page' : undefined}><Icon name={s.icon} />{s.id === 'plan' ? <><span class="long">{s.name}</span><span class="short">План</span></> : <span>{s.name}</span>}</a>
-          : <span key={s.id} class="soon" title="Появится на этапе 2"><Icon name={s.icon} /><span>{s.name}</span><small>этап 2</small></span>)}
+        {SECTIONS.map((s) => <a key={s.id} href={`#/${s.id}`} aria-current={s.id === section.id ? 'page' : undefined}><Icon name={s.icon} />{s.id === 'plan' ? <><span class="long">{s.name}</span><span class="short">План</span></> : <span>{s.name}</span>}</a>)}
         <SaveState />
       </nav>
       <main>

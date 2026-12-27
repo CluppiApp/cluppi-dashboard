@@ -1,0 +1,31 @@
+// Answers as the documentation of Threads and Instagram describes them.
+export const TOKEN = { threads_cluppi: 'THtokenTHtokenTHtoken01', instagram_cluppi: 'IGtokenIGtokenIGtoken01' }
+
+export interface FakePost { id: string; permalink: string; text: string; timestamp: string; media_type: string; numbers: Record<string, number> | null }
+
+export function fakeMeta() {
+  const state = { threads: [] as FakePost[], instagram: [] as FakePost[], followers: 120, dead: false, noCaption: false, calls: [] as string[] }
+  const fail = (code: number, message: string) => Response.json({ error: { code, message } }, { status: 400 })
+  const fetch = (async (input: string) => {
+    const url = new URL(input), [, version, a, b] = url.pathname.split('/')
+    const kind = url.host.includes('threads') ? 'threads' : 'instagram'
+    const token = url.searchParams.get('access_token')!
+    state.calls.push(url.pathname)
+    if (state.dead || !token.startsWith(kind === 'threads' ? 'TH' : 'IG')) return fail(190, `Error validating ${token}`)
+    if (version === 'refresh_access_token') return Response.json({ access_token: `${token}-new`, token_type: 'bearer', expires_in: 5183944 })
+    if (a === 'me' && !b) return Response.json(kind === 'threads' ? { id: '1', username: 'cluppi.app' } : { data: [{ user_id: '1', username: 'cluppi.app', followers_count: state.followers }] })
+    if (b === 'threads_insights') return Response.json({ data: [{ name: 'followers_count', total_value: { value: state.followers } }] })
+    const list = state[kind]
+    if (b === 'threads' || b === 'media') {
+      if (state.noCaption && url.searchParams.get('fields')!.includes('caption')) return fail(100, 'nonexisting field (caption)')
+      const from = Number(url.searchParams.get('after') ?? 0), size = 2 // small pages, to test the paging
+      const data = list.slice(from, from + size).map(({ numbers: _n, text, ...p }) => ({ ...p, ...(state.noCaption ? {} : { [kind === 'threads' ? 'text' : 'caption']: text }) }))
+      return Response.json({ data, paging: from + size < list.length ? { cursors: { after: String(from + size) } } : {} })
+    }
+    const post = list.find((p) => p.id === a)
+    if (b !== 'insights' || !post) return fail(100, 'Unsupported get request')
+    if (!post.numbers) return fail(10, '(#10) Not enough viewers for the media to show insights')
+    return Response.json({ data: url.searchParams.get('metric')!.split(',').filter((n) => n in post.numbers!).map((name) => ({ name, period: 'lifetime', values: [{ value: post.numbers![name] }] })) })
+  }) as unknown as typeof globalThis.fetch
+  return Object.assign(state, { fetch })
+}

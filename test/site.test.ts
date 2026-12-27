@@ -6,6 +6,8 @@ import { join, resolve } from 'node:path'
 import { after, before, test } from 'node:test'
 import puppeteer, { type Browser, type Page } from 'puppeteer-core'
 import { build, preview, type PreviewServer } from 'vite'
+import { OWNER } from './db.ts'
+import { TOKEN } from './fake-meta.ts'
 import { loginHash, startStand } from './stand.ts'
 
 const SEEDS = resolve(process.env.SEED_DIR ?? 'seed')
@@ -166,9 +168,45 @@ test('the site, from the login to the numbers', { skip }, async (t) => {
     assert.equal((await sql('select 1 from attachments')).length, 0)
   })
 
+  await t.test('connecting Threads fills the statistics; A/B; export', async () => {
+    const plan = await sql(`select id, text, date::text as date from posts where account_id = 'threads_cluppi' and status = 'planned' and date = '2026-12-28' order by time`)
+    const words = ['One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten', 'Eleven', 'Twelve']
+    stand.state.meta.threads = [...plan.map((p: any) => p.text), ...words.map((w) => `${w} post out of the plan ${w === 'Two' ? 'with Cluppi '.repeat(15) : ''}`)].map((text: string, i: number) => ({
+      id: `T${i}`, text, permalink: `https://www.threads.com/@cluppi.app/post/T${i}`, media_type: i % 3 ? 'TEXT_POST' : 'VIDEO',
+      timestamp: `2026-12-${28 - (i % 5)}T${10 + (i % 4) * 3}:00:00+0000`, numbers: { views: 1300 - i * 71, likes: 20 + i * 4, replies: i % 5, reposts: i % 3, quotes: 0, shares: 1 },
+    }))
+    await sql(`insert into account_days select '${OWNER}', 'threads_cluppi', d::date, 80 + extract(day from d)::int from generate_series('2026-12-10'::date, '2026-12-24', '1 day') d`)
+    await page.goto(`${base}#/settings`)
+    await page.waitForSelector('.connection')
+    await page.locator('input[aria-label="Токен для Threads @cluppi.app"]').fill(TOKEN.instagram_cluppi)
+    await press('Подключить', '.connection:nth-child(2)')
+    await see('Токен не подходит')
+    await page.locator('input[aria-label="Токен для Threads @cluppi.app"]').fill(TOKEN.threads_cluppi)
+    await press('Подключить', '.connection:nth-child(2)')
+    await see(`отмечено вышедшими ${plan.length}, добавлено мимо плана 12`)
+    assert.ok(!(await page.content()).includes(TOKEN.threads_cluppi))
+    await shot('settings')
+    await page.goto(`${base}#/stats`)
+    await page.waitForSelector('.posts-table')
+    await press('Просмотры', '.posts-table')
+    assert.match(await page.$eval('.posts-table tbody tr', (r) => (r as HTMLElement).innerText.replace(/\s/g, '')), /1300/)
+    const boxes = await page.$$('.posts-table input')
+    await boxes[0].click(); await boxes[1].click()
+    await press('Связать как A/B')
+    await page.waitForSelector('.ab .won')
+    await page.hover('.spark')
+    await page.evaluate(() => scrollTo(0, 0))
+    if (SHOTS) await page.screenshot({ path: join(SHOTS, 'stats.png') as `${string}.png`, fullPage: true })
+    await page.evaluate(() => { (window as any).blobs = []; const make = URL.createObjectURL; URL.createObjectURL = (b: any) => { (window as any).blobs.push(b); return make(b) } })
+    await page.select('select[aria-label="Неделя выгрузки"]', '2026-12-28')
+    await press('Выгрузить для Claude')
+    const file = JSON.parse(await page.evaluate(() => (window as any).blobs[0].text()))
+    assert.ok(file.posts.length > 70 && file.posts.some((p: any) => p.numbers?.views === 1300))
+  })
+
   await t.test('phone: no sideways scroll in any section', async () => {
     await page.setViewport({ width: 390, height: 844, isMobile: true, hasTouch: true, deviceScaleFactor: 2 })
-    for (const section of ['plan', 'ideas', 'files', 'settings']) {
+    for (const section of ['plan', 'ideas', 'files', 'stats', 'settings']) {
       await page.goto(`${base}#/${section}`)
       await page.waitForSelector('.page')
       await new Promise((r) => setTimeout(r, 200))

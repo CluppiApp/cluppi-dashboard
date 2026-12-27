@@ -2,7 +2,9 @@
 // addresses the site calls. Login and Storage are imitations: they prove the site, not Supabase.
 // `npm run stand`, then `npm run dev` with VITE_SUPABASE_URL=http://localhost:54400.
 import { createServer } from 'node:http'
+import { handle } from '../supabase/functions/stats/handle.ts'
 import { OWNER, startDb } from './db.ts'
+import { fakeMeta } from './fake-meta.ts'
 
 const b64 = (v: unknown) => Buffer.from(JSON.stringify(v)).toString('base64url')
 const user = { id: OWNER, aud: 'authenticated', role: 'authenticated', email: 'owner@example.com', app_metadata: {}, user_metadata: {}, created_at: '2026-12-27T00:00:00Z' }
@@ -17,7 +19,7 @@ export async function startStand(port = 54400) {
   await db.client.query(`set datestyle = 'ISO'`)
   const objects = new Map<string, { data: Buffer; type: string }>()
   const parts = new Map<string, { name: string; type: string; size: number; data: Buffer }>()
-  const state = { failWrites: false, letters: [] as unknown[] }
+  const state = { failWrites: false, letters: [] as unknown[], meta: fakeMeta() }
   let queue: Promise<unknown> = Promise.resolve() // one connection, one request at a time
 
   const rest = (url: URL, method: string, headers: Record<string, unknown>, body: any) => async (c: any) => {
@@ -76,6 +78,13 @@ export async function startStand(port = 54400) {
       if (path.startsWith('/rest/v1/')) {
         if (state.failWrites && req.method === 'PATCH') return send(500, { message: 'stand: writes are off' })
         return send(200, await run(rest(url, req.method!, req.headers, json())))
+      }
+      if (path === '/functions/v1/stats') {
+        const answer = await handle(new Request(url, { method: 'POST', headers: { authorization: req.headers.authorization ?? '' }, body: raw }), {
+          fetch: state.meta.fetch, userOf: async (jwt) => (jwt === token ? OWNER : null),
+          rpc: (name, args) => { const mine = queue.then(() => db.rpc(name, args)); queue = mine.catch(() => {}); return mine },
+        })
+        return send(answer.status, await answer.json())
       }
       if (path === '/storage/v1/upload/resumable') {
         const meta = Object.fromEntries(String(req.headers['upload-metadata']).split(',').map((p) => {

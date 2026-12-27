@@ -9,3 +9,7 @@ enable_signup = false
 [auth.email]
 # This switch is the email login itself, not the sign-up.
 enable_signup = true
+
+[functions.stats]
+# The function checks the caller itself: the owner's session or the key of the daily job.
+verify_jwt = false
