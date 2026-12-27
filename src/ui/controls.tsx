@@ -9,18 +9,21 @@ export function TextArea({ value, onInput, label, placeholder, class: cls = '' }
   value: string; onInput: (v: string) => void; label: string; placeholder?: string; class?: string
 }) {
   const ref = useRef<HTMLTextAreaElement>(null)
-  useLayoutEffect(() => {
-    const fit = () => {
-      const el = ref.current
-      if (!el) return
-      el.style.height = 'auto'
-      el.style.height = `${el.scrollHeight}px`
-    }
-    fit()
-    void document.fonts.ready.then(fit)
-    window.addEventListener('resize', fit)
-    return () => window.removeEventListener('resize', fit)
-  }, [value])
+  const fit = () => {
+    const el = ref.current!
+    el.style.height = 'auto'
+    el.style.height = `${el.scrollHeight}px`
+  }
+  useLayoutEffect(fit, [value])
+  useEffect(() => {
+    // A field in a dialog gets its width only when the dialog opens; a turned phone changes it too.
+    let width = 0
+    const watch = new ResizeObserver(([entry]) => {
+      if (entry.contentRect.width !== width) { width = entry.contentRect.width; fit() }
+    })
+    watch.observe(ref.current!)
+    return () => watch.disconnect()
+  }, [])
   return <textarea ref={ref} rows={1} class={cls} aria-label={label} placeholder={placeholder} value={value}
     onInput={(e) => onInput(e.currentTarget.value)} />
 }

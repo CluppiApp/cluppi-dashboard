@@ -141,6 +141,7 @@ test('the site, from the login to the numbers', { skip }, async (t) => {
     await shot('week')
     await page.locator('.slot').click()
     await page.waitForSelector('dialog[open] .card')
+    await page.waitForFunction(() => [...document.querySelectorAll('dialog textarea.text')].every((x) => x.clientHeight > 0 && x.scrollHeight <= x.clientHeight + 1))
     await shot('dialog')
     await page.keyboard.press('Escape')
     await page.waitForFunction(() => !document.querySelector('dialog'))

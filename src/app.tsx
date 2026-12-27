@@ -51,7 +51,7 @@ export function App() {
       <nav class="side" aria-label="Разделы">
         <div class="brand"><img src="./icon.png" alt="" width="36" height="36" /><b>Cluppi</b></div>
         {SECTIONS.map((s) => s.view
-          ? <a key={s.id} href={`#/${s.id}`} aria-current={s.id === section.id ? 'page' : undefined}><Icon name={s.icon} />{s.id === 'plan' ? <span><span class="long">Контент-</span>план</span> : <span>{s.name}</span>}</a>
+          ? <a key={s.id} href={`#/${s.id}`} aria-current={s.id === section.id ? 'page' : undefined}><Icon name={s.icon} />{s.id === 'plan' ? <><span class="long">{s.name}</span><span class="short">План</span></> : <span>{s.name}</span>}</a>
           : <span key={s.id} class="soon" title="Появится на этапе 2"><Icon name={s.icon} /><span>{s.name}</span><small>этап 2</small></span>)}
         <SaveState />
       </nav>

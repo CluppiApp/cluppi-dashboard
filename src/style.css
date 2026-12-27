@@ -43,6 +43,7 @@ label input, label select, label textarea { color: var(--text); font-size: 16px;
 .brand { display: flex; align-items: center; gap: 10px; padding: 0 12px 20px; font-size: 20px; }
 .brand img, .login img { border-radius: 24%; }
 .side > a, .side > .soon { display: flex; align-items: center; gap: 12px; min-height: 44px; padding: 0 12px; border-radius: 12px; color: var(--soft); text-decoration: none; font-weight: 700; }
+.side .short { display: none; }
 .side > a:hover { background: var(--surface); }
 .side > a[aria-current] { background: var(--inset); color: var(--text); }
 .side > a[aria-current] svg { color: var(--accent); }
@@ -161,6 +162,7 @@ progress { width: 90px; accent-color: var(--accent); }
   .side > a, .side > .soon { flex: 1; flex-direction: column; justify-content: center; gap: 2px; min-height: 52px; padding: 0 2px; font-size: 12px; }
   .side > a[aria-current] { background: none; }
   .side span { white-space: nowrap; }
+  .side .short { display: inline; }
   .side .long, .brand, .soon small { display: none; }
   .card .row button, .card .row a { padding: 0 8px; }
   .save-state:not(.bad) { display: none; }
