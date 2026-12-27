@@ -2,12 +2,13 @@ export type AccountId = string
 export type Status =
   | 'idea' | 'planned' | 'needs_media' | 'ready' | 'scheduled' | 'published' | 'waiting_app_review' | 'failed'
 export type Kind = 'about_cluppi' | 'light' | 'topic_only'
-export type Format = 'text' | 'photo' | 'carousel' | 'reel' | 'story'
+export type Format = 'text' | 'photo' | 'carousel' | 'reel' | 'story' | PinFormat
+export type PinFormat = 'pin' | 'video_pin' | 'idea_pin'
 
 export interface Account { id: AccountId; platform: string; handle: string; lang: string; sort: number }
 export interface Post {
   id: string; account_id: AccountId; date: string; time: string | null; time_note: string
-  kind: Kind; format: Format; text: string; media_note: string; hint: string; status: Status
+  kind: Kind; format: Format; title: string; text: string; link: string; board: string; media_note: string; hint: string; status: Status
   published_url: string | null; published_at: string | null
 }
 export interface Reply { id: string; post_id: string; position: number; label: string; text: string }
@@ -49,16 +50,28 @@ export const STATUSES: Record<Status, string> = {
 export const KINDS: Record<Kind, string> = { about_cluppi: 'Про Cluppi', light: 'Лёгкий', topic_only: 'Только тема' }
 export const FORMATS: Record<Format, string> = {
   text: 'Текст', photo: 'Фото', carousel: 'Карусель', reel: 'Рилс / видео', story: 'Сторис',
+  pin: 'Пин', video_pin: 'Видео-пин', idea_pin: 'Идея-пин',
+}
+const isPin = (format: string) => ['pin', 'video_pin', 'idea_pin'].includes(format)
+/** Pinterest has its own three formats, the other networks share the rest. */
+export const formatsOf = (platform: string) =>
+  Object.fromEntries(Object.entries(FORMATS).filter(([f]) => isPin(f) === (platform === 'pinterest'))) as Record<Format, string>
+/** The nearest format the network has: for a post that changes its account. */
+export function fitFormat(platform: string, format: Format): Format {
+  if (format in formatsOf(platform)) return format
+  if (platform === 'pinterest') return format === 'reel' ? 'video_pin' : format === 'carousel' || format === 'story' ? 'idea_pin' : 'pin'
+  return format === 'video_pin' ? 'reel' : format === 'idea_pin' ? 'carousel' : 'photo'
 }
 export const IDEA_FORMATS: Record<string, string> = {
   idea: 'Идея', reel: 'Рилс / видео', photo: 'Фото', photo_series: 'Серия фото', carousel: 'Карусель',
   story: 'Сторис', text: 'Текст', test: 'Тест', media_todo: 'Нужны файлы',
 }
 export const PLATFORMS: Record<string, string> = {
-  threads: 'Threads', instagram: 'Instagram', tiktok: 'TikTok', x: 'X', linkedin: 'LinkedIn', snapchat: 'Snapchat',
+  threads: 'Threads', instagram: 'Instagram', tiktok: 'TikTok', x: 'X', linkedin: 'LinkedIn', snapchat: 'Snapchat', pinterest: 'Pinterest',
 }
 /** Characters a post may have, where the network has a hard limit. */
-export const TEXT_LIMITS: Record<string, number> = { threads: 500, x: 280, instagram: 2200 }
+export const TEXT_LIMITS: Record<string, number> = { threads: 500, x: 280, instagram: 2200, pinterest: 500 }
+export const PIN_TITLE_LIMIT = 100
 
 export const METRIC_NAMES = {
   views: 'Просмотры', likes: 'Лайки', comments: 'Комментарии', reposts: 'Репосты', saves: 'Сохранения', shares: 'Отправки',

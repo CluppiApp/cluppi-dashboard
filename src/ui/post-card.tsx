@@ -1,12 +1,12 @@
 import { useState } from 'preact/hooks'
 import { kyivFromISO, kyivNow, kyivToISO } from '../lib/dates.ts'
 import {
-  engagement, FORMATS, hasStoreLink, isWebLink, KINDS, LIVE_ICON, METRIC_NAMES, STATUSES, TEXT_LIMITS,
+  engagement, fitFormat, FORMATS, formatsOf, hasStoreLink, isWebLink, KINDS, LIVE_ICON, METRIC_NAMES, PIN_TITLE_LIMIT, STATUSES, TEXT_LIMITS,
   type MetricKey, type Post, type Reply,
 } from '../lib/domain.ts'
 import { attach } from '../lib/media.ts'
 import {
-  accountById, attachmentsByOwner, attempt, fileById, files, insert, metricsByPost, patch, remove, repliesByPost, saveMetrics, say,
+  accountById, attachmentsByOwner, attempt, fileById, files, insert, metricsByPost, patch, posts, remove, repliesByPost, saveMetrics, say,
 } from '../lib/store.ts'
 import { accountOptions, CopyButton, Select, TextArea } from './controls.tsx'
 import { Icon } from './icons.tsx'
@@ -18,6 +18,7 @@ export function PostCard({ post }: { post: Post }) {
   const platform = accountById.value.get(post.account_id)?.platform ?? ''
   const chain = repliesByPost.value.get(post.id) ?? []
   const out = post.status === 'published'
+  const pin = platform === 'pinterest'
 
   return (
     <article class={`card st-${post.status}`}>
@@ -25,15 +26,21 @@ export function PostCard({ post }: { post: Post }) {
         <input type="time" aria-label="Время по Киеву" value={post.time ?? ''}
           onChange={(e) => set({ time: e.currentTarget.value || null, time_note: '' })} />
         {!post.time && post.time_note && <span class="muted">{post.time_note}</span>}
-        <Select class="account" label="Аккаунт" value={post.account_id} options={accountOptions()} onChange={(v) => set({ account_id: v })} />
+        <Select class="account" label="Аккаунт" value={post.account_id} options={accountOptions()} onChange={(v) => set({ account_id: v, format: fitFormat(accountById.value.get(v)?.platform ?? '', post.format) })} />
         <Select class="status" label="Статус" value={post.status} options={STATUSES}
           onChange={(v) => (v === 'published' ? setMarking(true) : set({ status: v as Post['status'] }))} />
       </header>
 
-      <TextArea class="text" label="Текст поста" placeholder="Текст поста" value={post.text} onInput={(text) => set({ text })} />
+      {pin && <>
+        <TextArea class="idea-title" label="Заголовок пина" placeholder="Заголовок пина" value={post.title} onInput={(title) => set({ title })} />
+        <Counter text={post.title} limit={PIN_TITLE_LIMIT} />
+      </>}
+      <TextArea class="text" label={pin ? 'Описание пина' : 'Текст поста'} placeholder={pin ? 'Описание пина' : 'Текст поста'} value={post.text} onInput={(text) => set({ text })} />
       <Counter text={post.text} limit={TEXT_LIMITS[platform]} />
+      {pin && <PinFields post={post} />}
       <div class="row">
-        <CopyButton text={post.text}>Копировать текст</CopyButton>
+        {pin && <CopyButton text={post.title}>Копировать заголовок</CopyButton>}
+        <CopyButton text={post.text}>{pin ? 'Копировать описание' : 'Копировать текст'}</CopyButton>
         <Attachments owner={{ post_id: post.id }} />
       </div>
 
@@ -44,9 +51,9 @@ export function PostCard({ post }: { post: Post }) {
 
       <div class="row foot">
         {!out && !marking && <button type="button" class="primary" onClick={() => setMarking(true)}><Icon name="check" size={16} />Отметить как вышедший</button>}
-        <button type="button" onClick={() => attempt(() => insert('replies', {
+        {!pin && <button type="button" onClick={() => attempt(() => insert('replies', {
           post_id: post.id, position: (chain.at(-1)?.position ?? -1) + 1, label: ['Первый ответ', 'Второй ответ'][chain.length] ?? `Ответ ${chain.length + 1}`,
-        }))}><Icon name="plus" size={16} />Ответ в цепочку</button>
+        }))}><Icon name="plus" size={16} />Ответ в цепочку</button>}
       </div>
 
       <details>
@@ -57,7 +64,7 @@ export function PostCard({ post }: { post: Post }) {
             if (e.currentTarget.value) set({ date: e.currentTarget.value }); else e.currentTarget.value = post.date
           }} /></label>
           <label>Тип<Select label="Тип" value={post.kind} options={KINDS} onChange={(v) => set({ kind: v as Post['kind'] })} /></label>
-          <label>Формат<Select label="Формат" value={post.format} options={FORMATS} onChange={(v) => set({ format: v as Post['format'] })} /></label>
+          <label>Формат<Select label="Формат" value={post.format} options={formatsOf(platform)} onChange={(v) => set({ format: v as Post['format'] })} /></label>
           <label class="full">Что за медиа<TextArea label="Что за медиа" value={post.media_note} onInput={(media_note) => set({ media_note })} /></label>
           <label class="full">Подсказка<TextArea label="Подсказка" value={post.hint} onInput={(hint) => set({ hint })} /></label>
           <button type="button" class="danger" onClick={() => {
@@ -66,6 +73,20 @@ export function PostCard({ post }: { post: Post }) {
         </div>
       </details>
     </article>
+  )
+}
+
+function PinFields({ post }: { post: Post }) {
+  const boards = [...new Set(posts.value.map((p) => p.board).filter(Boolean))].sort()
+  const bad = post.link && !isWebLink(post.link)
+  return (
+    <div class="fields">
+      <label>Ссылка<input type="url" inputMode="url" placeholder="https://" value={post.link}
+        onInput={(e) => patch('posts', post.id, { link: e.currentTarget.value.trim() })} />
+        {bad && <span class="error">Нужна ссылка с https://</span>}</label>
+      <label>Доска<input list={`boards-${post.id}`} value={post.board} onInput={(e) => patch('posts', post.id, { board: e.currentTarget.value })} />
+        <datalist id={`boards-${post.id}`}>{boards.map((b) => <option key={b} value={b} />)}</datalist></label>
+    </div>
   )
 }
 

@@ -68,6 +68,7 @@ export function weekExport(week: string, posts: Post[], rows: Row[], replies: Ma
       return {
         id: p.id, account: p.account_id, status: p.status, planned: `${p.date} ${p.time ?? p.time_note}`.trim(),
         published: at ? `${at.day} ${at.time}` : null, url: p.published_url, kind: p.kind, format: p.format, length: [...p.text].length,
+        ...(p.title && { title: p.title }), ...(p.link && { link: p.link }), ...(p.board && { board: p.board }),
         text: p.text, replies: (replies.get(p.id) ?? []).map((x) => x.text), media: p.media_note,
         ab_test_with: pairs.filter((t) => t.post_a === p.id || t.post_b === p.id).map((t) => (t.post_a === p.id ? t.post_b : t.post_a)),
         numbers: r?.m ? { on: r.m.captured_on, views, reach, likes, comments, reposts, saves, shares, quotes, engagement: engagement(r.m) } : null,

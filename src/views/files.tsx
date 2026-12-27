@@ -30,7 +30,7 @@ function FileCard({ file }: { file: FileRow }) {
       {uses.length === 0 ? <span class="muted">Никуда не прикреплён</span> : <details>
         <summary>Постов: {inPosts.length}{inIdeas.length > 0 && `, идей: ${inIdeas.length}`}</summary>
         <ul>
-          {inPosts.map((p) => <li key={p.id}><a href="#/plan" onClick={() => (planDay.value = p.date)}>{dayMonth(p.date)} {p.time ?? ''} {p.text.slice(0, 40)}</a></li>)}
+          {inPosts.map((p) => <li key={p.id}><a href="#/plan" onClick={() => (planDay.value = p.date)}>{dayMonth(p.date)} {p.time ?? ''} {(p.title || p.text).slice(0, 40)}</a></li>)}
           {inIdeas.map((i) => <li key={i.id}><a href="#/ideas">Идея: {i.title}</a></li>)}
         </ul>
       </details>}

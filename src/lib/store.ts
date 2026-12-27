@@ -1,5 +1,6 @@
 import { computed, signal, type Signal } from '@preact/signals'
 import { isMeta, type AbTest, type Account, type AccountDay, type Attachment, type Connection, type FileRow, type Idea, type Metrics, type Post, type Reply } from './domain.ts'
+import type { PlanRow } from './seed.ts'
 import { supabase } from './supabase.ts'
 
 export const accounts = signal<Account[]>([])
@@ -165,8 +166,19 @@ export async function ideaToPost(idea: string, account: string, day: string, tim
   return data as string
 }
 
-export async function importRows(type: 'plan' | 'ideas', rows: unknown[]): Promise<number> {
-  const { data, error } = await supabase.rpc(type === 'plan' ? 'import_plan' : 'import_ideas', { items: rows })
+export interface PlanOutcome { action: 'add' | 'update' | 'same' | 'out' | 'moved' | 'repeat'; id: string | null; changes: string[] }
+/** What an import of the plan does with every row. dry: only looks. */
+export async function importPlan(rows: PlanRow[], dry: boolean): Promise<PlanOutcome[]> {
+  await flush() // the function compares with the database
+  if (saveState.value === 'error') throw new Error('Есть несохранённые правки, сначала сохрани их')
+  const { data, error } = await supabase.rpc('import_plan', { items: rows, dry })
+  if (error) throw error
+  if (!dry) await loadAll()
+  return data as PlanOutcome[]
+}
+
+export async function importIdeas(rows: unknown[]): Promise<number> {
+  const { data, error } = await supabase.rpc('import_ideas', { items: rows })
   if (error) throw error
   await loadAll()
   return data as number

@@ -12,7 +12,6 @@ const ACCOUNTS: Record<string, { platform: Platform; username: string }> = {
   threads_personal: { platform: 'threads', username: 'blind_designer_' },
   threads_cluppi: { platform: 'threads', username: 'cluppi.app' },
   instagram_cluppi: { platform: 'instagram', username: 'cluppi.app' },
-  instagram_personal: { platform: 'instagram', username: 'blind_designer_' },
 }
 const DAYS = 60 // posts older than this keep their last numbers
 

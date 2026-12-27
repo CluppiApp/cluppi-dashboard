@@ -124,6 +124,10 @@ label input, label select, label textarea { color: var(--text); font-size: 16px;
 .drop:hover, .drop.over, .drop:focus-within { border-color: var(--accent); }
 .drop input { position: absolute; inset: 0; width: 100% !important; height: 100%; opacity: 0; cursor: pointer; }
 .import { display: grid; gap: 8px; }
+.sums { display: flex; flex-wrap: wrap; gap: 8px 28px; }
+.sums b { display: block; font-size: 28px; line-height: 1.1; }
+.outcomes { display: grid; gap: 10px; max-height: 40dvh; overflow: auto; padding-top: 8px; font-size: 14px; overflow-wrap: anywhere; }
+.outcomes b, .outcomes span { display: block; }
 .library { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 16px; align-items: start; }
 .file { display: grid; gap: 6px; padding: 10px; border-radius: 18px; background: var(--surface); grid-template-columns: minmax(0, 1fr); font-size: 14px; }
 .file > .preview { height: 230px; object-fit: contain; border-radius: 12px; }

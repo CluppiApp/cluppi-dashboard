@@ -1,12 +1,12 @@
 import { signal } from '@preact/signals'
 import { useEffect, useRef } from 'preact/hooks'
 import { addDays, dayLong, dayMonth, kyivNow, weekdayShort, weekStart } from '../lib/dates.ts'
-import { accountName, byTime, STATUSES, type Post } from '../lib/domain.ts'
-import { accounts, attempt, insert, postById, posts } from '../lib/store.ts'
+import { accountName, byTime, fitFormat, STATUSES, type Post } from '../lib/domain.ts'
+import { accountById, accounts, attempt, insert, postById, posts } from '../lib/store.ts'
 import { Dialog } from '../ui/controls.tsx'
 import { Icon } from '../ui/icons.tsx'
 import { PostCard } from '../ui/post-card.tsx'
-import { ImportBox } from './import.tsx'
+import { ImportBox, ImportButton } from './import.tsx'
 
 // Kept between the sections.
 export const planDay = signal(kyivNow().day)
@@ -32,6 +32,7 @@ export function Plan() {
         <div class="segmented" role="group" aria-label="Вид">
           {(['day', 'week'] as const).map((m) => <button key={m} type="button" aria-pressed={mode.value === m} onClick={() => (mode.value = m)}>{m === 'day' ? 'День' : 'Неделя'}</button>)}
         </div>
+        <ImportButton />
       </div>
       <div class="chips" role="group" aria-label="Аккаунт">
         <button type="button" aria-pressed={!account.value} onClick={() => (account.value = '')}>Все</button>
@@ -46,7 +47,8 @@ export function Plan() {
 
 function AddPost() {
   return <button type="button" onClick={() => attempt(async () => {
-    const made = await insert('posts', { account_id: account.value || accounts.value[0].id, date: planDay.value })
+    const id = account.value || accounts.value[0].id
+    const made = await insert('posts', { account_id: id, date: planDay.value, format: fitFormat(accountById.value.get(id)!.platform, 'text') })
     if (mode.value === 'week') openPost.value = made.id
   })}><Icon name="plus" size={16} />Новый пост</button>
 }
@@ -102,7 +104,7 @@ function Week({ posts: all }: { posts: Post[] }) {
           <tbody>{rows.map((a) => <tr key={a.id}><th scope="row">{accountName(a)}</th>
             {days.map((d) => <td key={d}>{all.filter((p) => p.date === d && p.account_id === a.id).sort(byTime).map((p) =>
               <button key={p.id} type="button" class={`slot st-${p.status}`} title={STATUSES[p.status]} onClick={() => (openPost.value = p.id)}>
-                <b>{p.time ?? (p.time_note || 'без времени')}</b><span>{p.text || p.media_note || p.hint || 'Без текста'}</span></button>)}</td>)}
+                <b>{p.time ?? (p.time_note || 'без времени')}</b><span>{p.title || p.text || p.media_note || p.hint || 'Без текста'}</span></button>)}</td>)}
           </tr>)}</tbody>
         </table>
       </div>

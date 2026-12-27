@@ -1,7 +1,7 @@
 import { useState } from 'preact/hooks'
 import { kyivNow } from '../lib/dates.ts'
-import { FORMATS, IDEA_FORMATS, isWebLink, type Idea } from '../lib/domain.ts'
-import { attempt, ideas, ideaToPost, insert, patch, postById, remove, say } from '../lib/store.ts'
+import { fitFormat, FORMATS, formatsOf, IDEA_FORMATS, isWebLink, type Format, type Idea } from '../lib/domain.ts'
+import { accountById, accounts, attempt, ideas, ideaToPost, insert, patch, postById, remove, say } from '../lib/store.ts'
 import { accountOptions, Select, TextArea } from '../ui/controls.tsx'
 import { Icon } from '../ui/icons.tsx'
 import { Attachments } from '../ui/media.tsx'
@@ -65,21 +65,22 @@ function IdeaCard({ idea }: { idea: Idea }) {
 function ToPlan({ idea, onDone }: { idea: Idea; onDone: () => void }) {
   const [day, setDay] = useState(planDay.value > kyivNow().day ? planDay.value : kyivNow().day)
   const [time, setTime] = useState('')
-  const [account, setAccount] = useState(idea.account_id ?? 'threads_personal')
-  const [format, setFormat] = useState(idea.format in FORMATS ? idea.format : idea.format === 'photo_series' ? 'carousel' : 'text')
+  const [account, setAccount] = useState(idea.account_id ?? accounts.value[0].id)
+  const [format, setFormat] = useState<Format>(idea.format in FORMATS ? idea.format as Format : idea.format === 'photo_series' ? 'carousel' : 'text')
+  const platform = accountById.value.get(account)?.platform ?? ''
   const [busy, setBusy] = useState(false)
   return (
     <form class="published" onSubmit={async (e) => {
       e.preventDefault()
       setBusy(true)
-      const ok = await attempt(() => ideaToPost(idea.id, account, day, time || null, format))
+      const ok = await attempt(() => ideaToPost(idea.id, account, day, time || null, fitFormat(platform, format)))
       setBusy(false)
       if (ok) { onDone(); planDay.value = day; say('Идея в плане') }
     }}>
       <label>Дата<input type="date" required value={day} onInput={(e) => setDay(e.currentTarget.value)} /></label>
       <label>Время, Киев<input type="time" value={time} onInput={(e) => setTime(e.currentTarget.value)} /></label>
       <label>Аккаунт<Select label="Аккаунт" value={account} options={accountOptions()} onChange={setAccount} /></label>
-      <label>Формат<Select label="Формат" value={format} options={FORMATS} onChange={setFormat} /></label>
+      <label>Формат<Select label="Формат" value={fitFormat(platform, format)} options={formatsOf(platform)} onChange={(v) => setFormat(v as Format)} /></label>
       <div class="row full"><button class="primary" disabled={busy}>Поставить в план</button><button type="button" onClick={onDone}>Отмена</button></div>
     </form>
   )

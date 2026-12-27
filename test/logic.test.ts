@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { addDays, kyivFromISO, kyivToISO, weekStart } from '../src/lib/dates.ts'
-import { engagement, isWebLink } from '../src/lib/domain.ts'
+import { engagement, fitFormat, isWebLink } from '../src/lib/domain.ts'
 import { formatFromNote, readSeed } from '../src/lib/seed.ts'
 
 test('Kyiv time, winter, summer and the days of the change', () => {
@@ -32,6 +32,19 @@ test('the format is read from the note', () => {
 test('a broken seed is refused with the place of the fault', () => {
   assert.throws(() => readSeed('{'), /JSON/)
   assert.throws(() => readSeed('[{"date":"2027-01-01","account":"nope","kind":"light","status":"planned"}]'), /Запись 1.*nope/)
+})
+
+test('pins, unknown fields and the account taken off', () => {
+  const row = { date: '2027-01-01', time: '9:00', account: 'pinterest_cluppi', kind: 'light', status: 'planned', media_note: 'видео 9:16', description: 'x' }
+  const seed = readSeed(JSON.stringify([row, { ...row, format: 'pin', title: 'T', link: 'https://cluppi.app' }, { ...row, account: 'instagram_personal' }]))
+  assert.ok(seed.type === 'plan')
+  assert.deepEqual(seed.rows.map((r) => [r.time, r.format, r.format_given, r.title]), [['09:00', 'video_pin', false, undefined], ['09:00', 'pin', true, 'T']])
+  assert.equal(seed.skipped, 1)
+  assert.deepEqual(seed.unknown, ['description'])
+  assert.throws(() => readSeed(JSON.stringify([{ ...row, format: 'reel' }])), /формат «reel»/)
+  assert.throws(() => readSeed(JSON.stringify([{ ...row, link: 'javascript:alert(1)' }])), /не ссылка/)
+  assert.equal(fitFormat('threads', 'video_pin'), 'reel')
+  assert.equal(fitFormat('pinterest', 'text'), 'pin')
 })
 
 test('engagement and links', () => {

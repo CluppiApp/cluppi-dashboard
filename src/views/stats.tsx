@@ -21,7 +21,7 @@ const openPost = signal<string | null>(null)
 const num = (n: number | null | undefined) => (n == null ? '–' : Math.round(n).toLocaleString('ru-RU'))
 const rateText = (n: number | null) => (n == null ? '–' : `${(n * 100).toFixed(1).replace('.', ',')}%`)
 const show = (n: number | null, by: Measure) => (by === 'views' ? num(n) : rateText(n))
-const snippet = (p: Post) => p.text.replace(/\s+/g, ' ').slice(0, 90) || p.media_note || 'Без текста'
+const snippet = (p: Post) => (p.title || p.text).replace(/\s+/g, ' ').slice(0, 90) || p.media_note || 'Без текста'
 const weekName = (w: string) => `${dayMonth(w)} – ${dayMonth(addDays(w, 6))}`
 
 export async function refresh() {

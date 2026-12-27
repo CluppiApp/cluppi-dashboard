@@ -1,6 +1,6 @@
 // The built site in a real Chrome against the stand. Seeds: SEED_DIR (or ./seed, not in git).
 import assert from 'node:assert/strict'
-import { existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { after, before, test } from 'node:test'
@@ -41,6 +41,7 @@ after(async () => {
 const sql = async (q: string) => (await stand.db.client.query(q)).rows
 const press = (text: string, within = '') => page.locator(`${within} ::-p-xpath(.//*[self::button or self::a or self::summary][contains(normalize-space(.), "${text}")])`.trim()).click()
 const see = (text: string) => page.waitForFunction((t) => document.body.innerText.includes(t), {}, text)
+const sums = async () => { await page.waitForSelector('.sums'); return page.$eval('.sums', (s) => (s as HTMLElement).innerText.replace(/\s+/g, ' ')) }
 const saved = () => page.waitForFunction(() => document.querySelector('.save-state')?.textContent === 'Всё сохранено')
 const shot = async (name: string) => { if (SHOTS) await page.screenshot({ path: join(SHOTS, `${name}.png`) as `${string}.png` }) }
 const choose = async (selector: string, ...paths: string[]) => (await page.waitForSelector(selector) as any).uploadFile(...paths)
@@ -60,18 +61,73 @@ test('the site, from the login to the numbers', { skip }, async (t) => {
     await see('План пока пуст')
   })
 
-  await t.test('import: 153 posts, 40 replies, 6 ideas, and nothing twice', async () => {
+  await t.test('import: 149 posts, 40 replies, 6 ideas, and nothing twice', async () => {
     const seeds = [join(SEEDS, 'plan-seed.json'), join(SEEDS, 'ideas-seed.json')]
     await choose('.import input', ...seeds)
+    await see('Пропущены, их аккаунт убран из дашборда: 4')
+    assert.match(await sums(), /Добавится 149 Обновится 0/)
+    assert.equal((await sql('select 1 from posts')).length, 0)
+    await press('Импортировать', 'dialog')
     await page.waitForSelector('.days')
     await page.waitForFunction(() => !document.querySelector('.import'))
     await page.goto(`${base}#/settings`)
     await choose('.import input', ...seeds)
-    await see('добавлено 0, уже были 153')
+    await see('Менять нечего')
+    await see('Без изменений: 149')
+    await press('Отмена', 'dialog')
     await see('добавлено 0, уже были 6')
     const [n] = await sql(`select (select count(*) from posts)::int p, (select count(*) from replies)::int r, (select count(*) from ideas)::int i,
       (select count(*) from posts where status = 'published' and published_url is not null)::int links`)
-    assert.deepEqual(n, { p: 153, r: 40, i: 6, links: 10 })
+    assert.deepEqual(n, { p: 149, r: 40, i: 6, links: 9 })
+  })
+
+  await t.test('«Импорт JSON»: shows the numbers, writes after the press, no doubles', async () => {
+    await page.goto(`${base}#/plan`)
+    const seed = JSON.parse(readFileSync(join(SEEDS, 'plan-seed.json'), 'utf8')).filter((r: any) => r.date === '2027-01-05' && r.account === 'threads_cluppi')
+    const file = join(out, 'plan-new.json')
+    writeFileSync(file, JSON.stringify([
+      { ...seed[0], text: 'Changed by the file' }, seed[1],
+      { date: '2027-01-05', time: '12:00', account: 'pinterest_cluppi', kind: 'about_cluppi', format: 'pin', title: 'Never forget the plants', text: 'A pin', link: 'https://cluppi.app', board: 'Home', media_note: '', hint: '', status: 'planned', published_url: null, replies: [] },
+    ]))
+    await choose('.import-file', file)
+    await page.waitForSelector('.sums')
+    assert.match(await sums(), /Добавится 1 Обновится 1/)
+    await page.$$eval('dialog details', (d) => d.forEach((x) => { x.open = true }))
+    await see('Меняется: текст')
+    await shot('import')
+    assert.equal((await sql(`select 1 from posts where text = 'Changed by the file'`)).length, 0)
+    await press('Импортировать', 'dialog')
+    await see('Добавлено 1, обновлено 1')
+    await choose('.import-file', file)
+    await see('Менять нечего')
+    await press('Отмена', 'dialog')
+    assert.equal((await sql('select 1 from posts')).length, 150)
+    await choose('.import-file', join(SEEDS, 'ideas-seed.json'))
+    await see('Это файл идей')
+  })
+
+  await t.test('a pin: its fields and formats; the account taken off is nowhere', async () => {
+    await day('2027-01-05')
+    await press('Pinterest', '.chips')
+    await page.waitForFunction(() => document.querySelectorAll('.card').length === 1)
+    assert.ok(!(await page.$eval('.chips', (c) => (c as HTMLElement).innerText)).includes('Instagram @blind_designer_'))
+    await page.$eval('.card details', (d) => { (d as HTMLDetailsElement).open = true })
+    assert.deepEqual(await page.$$eval('.card select[aria-label="Формат"] option', (o) => o.map((x) => x.textContent)), ['Пин', 'Видео-пин', 'Идея-пин'])
+    await page.locator('.card .idea-title').fill('x'.repeat(101))
+    await page.waitForFunction(() => document.querySelector('.card .counter.over')?.textContent === '101 / 100')
+    await page.locator('.card .idea-title').fill('Never forget the plants again')
+    await page.locator('.card input[type=url]').fill('cluppi')
+    await see('Нужна ссылка с https://')
+    await page.locator('.card input[type=url]').fill('https://cluppi.app/pin')
+    await saved()
+    await shot('pin')
+    assert.deepEqual(await sql(`select title, link, board, format from posts where account_id = 'pinterest_cluppi'`),
+      [{ title: 'Never forget the plants again', link: 'https://cluppi.app/pin', board: 'Home', format: 'pin' }])
+    await press('Новый пост')
+    await page.waitForFunction(() => document.querySelectorAll('.card').length === 2)
+    assert.equal((await sql(`select 1 from posts where account_id = 'pinterest_cluppi' and format = 'pin'`)).length, 2)
+    await sql(`delete from posts where account_id = 'pinterest_cluppi' and title = ''`)
+    await press('Все', '.chips')
   })
 
   await t.test('files: upload, preview, live icon on the first reply', async () => {

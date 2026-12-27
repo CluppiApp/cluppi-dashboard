@@ -1,8 +1,11 @@
 import type { Format } from './domain.ts'
-import { FORMATS, IDEA_FORMATS, KINDS, STATUSES } from './domain.ts'
+import { fitFormat, formatsOf, IDEA_FORMATS, isWebLink, KINDS, STATUSES } from './domain.ts'
 
-const ACCOUNTS = ['threads_personal', 'threads_cluppi', 'instagram_cluppi', 'instagram_personal',
-  'tiktok_personal', 'x_personal', 'linkedin_personal', 'snapchat']
+const ACCOUNTS = ['threads_personal', 'threads_cluppi', 'instagram_cluppi',
+  'tiktok_personal', 'x_personal', 'linkedin_personal', 'snapchat', 'pinterest_cluppi']
+/** Taken off the dashboard: their rows in older files are passed over. */
+const REMOVED = ['instagram_personal']
+const PLAN_KEYS = ['date', 'time', 'account', 'kind', 'format', 'title', 'text', 'link', 'board', 'media_note', 'hint', 'status', 'published_url', 'replies']
 
 /** The seed has no format, only a note about the media: read the format from the note. */
 export function formatFromNote(note: string): Format {
@@ -22,44 +25,61 @@ function fail(index: number, what: string): never {
   throw new Error(`Запись ${index + 1}: ${what}`)
 }
 
+/** A key the file does not have stays undefined: the import leaves that field of the post as it is. */
+const given = (r: Raw, key: string) => (key in r ? str(r[key]) : undefined)
+
 export function preparePlan(rows: Raw[]) {
-  return rows.map((r, i) => {
+  return rows.flatMap((r, i) => {
+    if (REMOVED.includes(str(r.account))) return []
     if (!/^\d{4}-\d{2}-\d{2}$/.test(str(r.date))) fail(i, `не дата «${r.date}»`)
     if (!ACCOUNTS.includes(str(r.account))) fail(i, `неизвестный аккаунт «${r.account}»`)
     if (!(str(r.kind) in KINDS)) fail(i, `неизвестный тип «${r.kind}»`)
     if (!(str(r.status) in STATUSES)) fail(i, `неизвестный статус «${r.status}»`)
-    const isTime = /^\d{1,2}:\d{2}$/.test(str(r.time))
-    const format = str(r.format)
-    return {
+    const isTime = /^([01]?\d|2[0-3]):[0-5]\d$/.test(str(r.time))
+    const platform = str(r.account).split('_')[0], format = str(r.format), note = str(r.media_note)
+    const known = format in formatsOf(platform)
+    if (format && !known) fail(i, `неизвестный формат «${format}»`)
+    for (const key of ['link', 'published_url']) if (r[key] && !isWebLink(str(r[key]))) fail(i, `не ссылка «${r[key]}»`)
+    return [{
       date: str(r.date),
       time: isTime ? str(r.time).padStart(5, '0') : null,
       time_note: isTime ? '' : str(r.time),
       account_id: str(r.account), kind: str(r.kind),
-      format: format in FORMATS ? format : formatFromNote(str(r.media_note)),
-      text: str(r.text), media_note: str(r.media_note), hint: str(r.hint), status: str(r.status),
+      format: known ? format : /идея/i.test(note) && platform === 'pinterest' ? 'idea_pin' : fitFormat(platform, formatFromNote(note)),
+      format_given: known,
+      title: given(r, 'title'), text: given(r, 'text'), link: given(r, 'link'), board: given(r, 'board'),
+      media_note: given(r, 'media_note'), hint: given(r, 'hint'), status: str(r.status),
       published_url: str(r.published_url) || null,
       replies: (Array.isArray(r.replies) ? r.replies as Raw[] : []).map((x) => ({ label: str(x.label), text: str(x.text) })),
-    }
+    }]
   })
 }
+export type PlanRow = ReturnType<typeof preparePlan>[number]
 
 export function prepareIdeas(rows: Raw[]) {
-  return rows.map((r, i) => {
+  return rows.flatMap((r, i) => {
+    if (REMOVED.includes(str(r.account))) return []
     if (!str(r.title)) fail(i, 'нет заголовка')
     if (r.account && !ACCOUNTS.includes(str(r.account))) fail(i, `неизвестный аккаунт «${r.account}»`)
-    return {
+    return [{
       title: str(r.title), account_id: str(r.account) || null,
       format: str(r.format) in IDEA_FORMATS ? str(r.format) : 'idea', note: str(r.note),
-    }
+    }]
   })
 }
 
 /** Which of the two files this is: the plan has dates, the ideas have titles. */
 export function readSeed(text: string):
-  | { type: 'plan'; rows: ReturnType<typeof preparePlan> }
+  | { type: 'plan'; rows: PlanRow[]; skipped: number; unknown: string[] }
   | { type: 'ideas'; rows: ReturnType<typeof prepareIdeas> } {
   let data: unknown
   try { data = JSON.parse(text) } catch { throw new Error('Это не JSON') }
   if (!Array.isArray(data) || !data.length) throw new Error('В файле нет списка записей')
-  return 'date' in data[0] ? { type: 'plan', rows: preparePlan(data) } : { type: 'ideas', rows: prepareIdeas(data) }
+  if (data.some((r) => !r || typeof r !== 'object')) throw new Error('В файле не записи, а что-то другое')
+  if ('date' in data[0]) {
+    const rows = preparePlan(data)
+    const unknown = [...new Set(data.flatMap((r) => Object.keys(r)))].filter((k) => !PLAN_KEYS.includes(k))
+    return { type: 'plan', rows, skipped: data.length - rows.length, unknown }
+  }
+  return { type: 'ideas', rows: prepareIdeas(data) }
 }
