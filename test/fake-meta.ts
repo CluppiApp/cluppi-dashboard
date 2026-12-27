@@ -1,12 +1,24 @@
 // Answers as the documentation of Threads and Instagram describes them.
 export const TOKEN = { threads_cluppi: 'THtokenTHtokenTHtoken01', instagram_cluppi: 'IGtokenIGtokenIGtoken01', unified: 'EAAtokenEAAtokenEAAtoken01' }
 
+export const YOUTUBE_KEY = 'AIzaFakeFakeFakeFakeFake'
 export interface FakePost { id: string; permalink: string; text: string; timestamp: string; media_type: string; numbers: Record<string, number> | null }
 
 export function fakeMeta() {
-  const state = { threads: [] as FakePost[], instagram: [] as FakePost[], followers: 120, dead: false, noCaption: false, calls: [] as string[] }
+  const state = { threads: [] as FakePost[], instagram: [] as FakePost[], followers: 120, dead: false, noCaption: false, calls: [] as string[], youtube: [] as any[], quota: false }
   const fail = (code: number, message: string) => Response.json({ error: { code, message } }, { status: 400 })
-  const fetch = (async (input: string) => {
+  const youtube = (url: URL, key: string | null) => {
+    const bad = (status: number, reason: string) => Response.json({ error: { code: status, message: `No: ${key}`, errors: [{ reason }] } }, { status })
+    state.calls.push(`${url.pathname}?${url.searchParams.get('q') ?? url.searchParams.get('id') ?? ''}`)
+    if (key !== YOUTUBE_KEY) return bad(400, 'keyInvalid')
+    if (state.quota) return bad(403, 'quotaExceeded')
+    if (url.pathname.endsWith('/search')) return Response.json({ items: state.youtube.map((v) => ({ id: { videoId: v.id } })) })
+    const ids = url.searchParams.get('id')?.split(',') ?? []
+    return Response.json({ items: state.youtube.filter((v) => ids.includes(v.id)).map((v) => ({ id: v.id,
+      snippet: { title: v.title, description: v.description ?? '', channelTitle: 'Someone', publishedAt: v.at }, statistics: { viewCount: String(v.views) }, contentDetails: { duration: v.duration ?? 'PT25S' } })) })
+  }
+  const fetch = (async (input: string, init?: RequestInit) => {
+    if (input.includes('googleapis')) return youtube(new URL(input), new Headers(init?.headers).get('x-goog-api-key'))
     const url = new URL(input), [, version, a, b] = url.pathname.split('/')
     const kind = url.host.includes('threads') ? 'threads' : 'instagram'
     const token = url.searchParams.get('access_token')!

@@ -1,5 +1,5 @@
 import { computed, signal, type Signal } from '@preact/signals'
-import { isMeta, type AbTest, type Account, type AccountDay, type Attachment, type Connection, type FileRow, type Idea, type Metrics, type Post, type Reply } from './domain.ts'
+import { isMeta, type AbTest, type Account, type AccountDay, type Attachment, type Connection, type FileRow, type Idea, type Metrics, type Post, type RadarState, type RadarVideo, type Reply } from './domain.ts'
 import type { PlanRow } from './seed.ts'
 import { supabase } from './supabase.ts'
 
@@ -13,6 +13,9 @@ export const metrics = signal<Metrics[]>([])
 export const connections = signal<Connection[]>([])
 export const accountDays = signal<AccountDay[]>([])
 export const abTests = signal<AbTest[]>([])
+export const radar = signal<RadarState | null>(null)
+export const radarTags = signal<{ tag: string }[]>([])
+export const radarVideos = signal<RadarVideo[]>([])
 export const loaded = signal(false)
 
 const tables = { posts, replies, ideas, files, attachments } as const
@@ -56,15 +59,17 @@ const fixPost = (p: Post): Post => ({ ...p, time: p.time?.slice(0, 5) ?? null })
 
 export async function loadAll() {
   await flush()
-  const [a, p, r, i, f, t, m, c, d, ab] = await Promise.all([
+  const [a, p, r, i, f, t, m, c, d, ab, rs, rt, rv] = await Promise.all([
     all<Account>('accounts', 'sort'), all<Post>('posts', 'id'), all<Reply>('replies', 'position', 'id'),
     all<Idea>('ideas', 'created_at', 'id'), all<FileRow>('files', 'created_at', 'id'),
     all<Attachment>('attachments', 'position', 'id'), all<Metrics>('post_metrics', 'captured_on', 'post_id'),
     all<Connection>('connections', 'account_id'), all<AccountDay>('account_days', 'day', 'account_id'), all<AbTest>('ab_tests', 'created_at', 'id'),
+    all<RadarState>('radar', 'user_id'), all<{ tag: string }>('radar_tags', 'created_at', 'tag'), all<RadarVideo>('radar_videos', 'video_id'),
   ])
   accounts.value = a; posts.value = p.map(fixPost); replies.value = r; ideas.value = i
   files.value = f; attachments.value = t; metrics.value = m
   connections.value = c; accountDays.value = d; abTests.value = ab
+  radar.value = rs[0] ?? null; radarTags.value = rt; radarVideos.value = rv
   loaded.value = true
 }
 
@@ -186,11 +191,18 @@ export async function importIdeas(rows: unknown[]): Promise<number> {
 
 // Statistics ---------------------------------------------------------------
 
-export async function callStats(body: { action: 'connect' | 'disconnect' | 'sync'; account_id: string; token?: string }) {
+export async function setTag(tag: string, on: boolean) {
+  const { error } = on ? await supabase.from('radar_tags').insert({ tag }) : await supabase.from('radar_tags').delete().eq('tag', tag)
+  if (error) throw error
+  radarTags.value = on ? [...radarTags.value, { tag }] : radarTags.value.filter((t) => t.tag !== tag)
+}
+
+export async function callStats(body: { action: 'connect' | 'disconnect' | 'sync'; account_id: string; token?: string }
+  | { action: 'radar'; tag?: string } | { action: 'radar_key'; key: string } | { action: 'radar_key_drop' }) {
   const { error } = await supabase.functions.invoke('stats', { body })
   if (!error) return
   const answer = await (error as { context?: Response }).context?.json?.().catch(() => null)
-  throw new Error(answer?.error ?? 'Сервер статистики не отвечает')
+  throw new Error(answer?.error ?? 'Сервер не отвечает')
 }
 
 export const syncing = signal(false)

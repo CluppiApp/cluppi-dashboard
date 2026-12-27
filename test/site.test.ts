@@ -7,7 +7,7 @@ import { after, before, test } from 'node:test'
 import puppeteer, { type Browser, type Page } from 'puppeteer-core'
 import { build, preview, type PreviewServer } from 'vite'
 import { OWNER } from './db.ts'
-import { TOKEN } from './fake-meta.ts'
+import { TOKEN, YOUTUBE_KEY } from './fake-meta.ts'
 import { loginHash, startStand } from './stand.ts'
 
 const SEEDS = resolve(process.env.SEED_DIR ?? 'seed')
@@ -288,6 +288,29 @@ test('the site, from the login to the numbers', { skip }, async (t) => {
     await press('Поставить в план')
     await see('В плане 2')
     assert.equal((await sql(`select 1 from ideas join posts on posts.id = ideas.post_id where trend is not null`)).length, 1)
+  })
+
+  await t.test('radar: a hashtag before the key, the key, the videos, into the trends', async () => {
+    stand.state.meta.youtube = [1, 2, 3].map((i) => ({ id: `yt${i}`, title: `Pause challenge number ${i}`, at: new Date(Date.now() - i * 86_400_000).toISOString(), views: i * 41000 }))
+    await page.goto(`${base}#/ideas`)
+    await press('Тренды')
+    await page.locator('.radar input').fill('#Pause Challenge')
+    await press('Следить', '.radar')
+    await see('#pausechallenge')
+    await see('когда добавишь ключ YouTube')
+    assert.equal(await page.$eval('.radar .row a', (a) => (a as HTMLAnchorElement).href), 'https://www.instagram.com/explore/tags/pausechallenge/')
+    await page.goto(`${base}#/settings`)
+    await page.locator('input[aria-label="Ключ YouTube"]').fill(YOUTUBE_KEY)
+    await press('Подключить', '.connection:has(input[aria-label="Ключ YouTube"])')
+    await see('YouTube подключён')
+    await sql(`update radar_videos set before_views = 1200, before_on = seen_on - 1 where video_id = 'yt3'`)
+    await page.goto('about:blank'); await page.goto(`${base}#/ideas`)
+    await press('Тренды')
+    await see('Pause challenge number 3')
+    await press('В тренды', '.radar')
+    await see('Уже в трендах')
+    await shot('radar')
+    assert.equal((await sql(`select 1 from ideas where ref_url = 'https://www.youtube.com/shorts/yt3' and trend = 'format'`)).length, 1)
   })
 
   await t.test('phone: no sideways scroll in any section', async () => {

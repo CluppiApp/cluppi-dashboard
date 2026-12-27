@@ -32,6 +32,11 @@ export interface Connection {
   result: { posts: number; missed: number; added: number; marked: number } | null
 }
 export interface AccountDay { account_id: AccountId; day: string; followers: number }
+export interface RadarState { synced_at: string | null; error: string | null }
+export interface RadarVideo {
+  video_id: string; tags: string[]; title: string; channel: string; published_at: string
+  views: number; seen_on: string; before_views: number | null; before_on: string | null
+}
 export interface AbTest { id: string; post_a: string; post_b: string }
 
 /** The accounts whose numbers come from Meta by themselves. */

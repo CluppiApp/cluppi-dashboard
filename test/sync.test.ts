@@ -3,7 +3,7 @@ import { after, before, beforeEach, test } from 'node:test'
 import { handle, type Deps } from '../supabase/functions/stats/handle.ts'
 import { match, type Media, type PlanPost } from '../supabase/functions/stats/meta.ts'
 import { OWNER, startDb, STRANGER } from './db.ts'
-import { fakeMeta, TOKEN } from './fake-meta.ts'
+import { fakeMeta, TOKEN, YOUTUBE_KEY } from './fake-meta.ts'
 
 let db: Awaited<ReturnType<typeof startDb>>, meta: ReturnType<typeof fakeMeta>
 before(async () => { db = await startDb(54441) })
@@ -106,6 +106,40 @@ test('Instagram with Unified login: another host, the account found by name, no 
   assert.equal((await call({ action: 'sync', account_id: 'instagram_cluppi' })).body.posts, 1)
   assert.deepEqual(await rows(`select views, saves, format from posts join post_metrics on post_id = id where external_id = 'U1'`), [{ views: 7, saves: 4, format: 'photo' }])
   assert.ok(meta.calls.includes('/v27.0/17/media') && !meta.calls.some((c) => c.includes('refresh')))
+})
+
+test('radar: the key, the search, yesterday next to today, the limit', async () => {
+  const at = new Date(Date.now() - 3 * 86_400_000).toISOString()
+  meta.youtube = [
+    { id: 'y1', title: 'Pause Challenge hard', at, views: 500 }, { id: 'y2', title: 'Other', description: '#pausechallenge', at, views: 900 },
+    { id: 'y3', title: 'Not about it', at, views: 9_000_000 }, { id: 'y4', title: '#pausechallenge long', at, views: 70, duration: 'PT3M20S' },
+  ]
+  assert.equal((await call({ action: 'radar' })).status, 400)
+  const wrong = await call({ action: 'radar_key', key: 'AIzaWrongWrongWrongWrong' })
+  assert.deepEqual([wrong.status, wrong.body.error], [502, 'Ключ YouTube не подходит'])
+  assert.equal((await call({ action: 'radar_key', key: ` ${YOUTUBE_KEY} ` })).status, 200)
+  await db.as(OWNER, (c) => c.query(`insert into radar_tags (tag) values ('pausechallenge'), ('other_tag')`))
+  await assert.rejects(db.as(OWNER, (c) => c.query(`insert into radar_tags (tag) values ('two words')`)), /check constraint/)
+  assert.deepEqual((await call({ action: 'radar', tag: 'pausechallenge' })).body, { videos: 2 })
+  assert.equal(meta.calls.filter((c) => c.includes('/search')).length, 1)
+  await db.client.query('update radar_videos set seen_on = seen_on - 1')
+  meta.youtube[0].views = 800
+  assert.equal((await call({ action: 'radar', user_id: OWNER }, { 'x-cron-key': 'the-cron-key' })).status, 200)
+  assert.deepEqual(await rows('select video_id, tags, views::int, before_views::int from radar_videos order by 1'),
+    [{ video_id: 'y1', tags: ['pausechallenge'], views: 800, before_views: 500 }, { video_id: 'y2', tags: ['pausechallenge'], views: 900, before_views: 900 }])
+  meta.quota = true
+  assert.equal((await call({ action: 'radar' })).status, 502)
+  const [state] = await rows('select error from radar')
+  assert.match(state.error, /на сегодня закончились/)
+  meta.quota = false
+  await db.client.query(`update radar_videos set published_at = now() - interval '29 days' where video_id = 'y2'`)
+  meta.youtube = [meta.youtube[0]]
+  await call({ action: 'radar' })
+  assert.equal((await rows('select 1 from radar_videos')).length, 1) // nothing older than YouTube allows
+  for (const t of ['radar', 'radar_tags', 'radar_videos']) assert.equal((await db.as(STRANGER, (c) => c.query(`select * from ${t}`))).rowCount, 0)
+  for (const q of [`select radar_input('${OWNER}')`, `update radar set error = 'x'`, `delete from radar_videos`]) await assert.rejects(db.as(OWNER, (c) => c.query(q)), /permission denied/)
+  assert.equal((await call({ action: 'radar_key_drop' })).status, 200)
+  assert.equal((await rows(`select 1 from vault.secrets where name like 'youtube:%'`)).length + (await rows('select 1 from radar_videos')).length, 0)
 })
 
 test('the token and its functions are closed to the site; strangers see no connections', async () => {

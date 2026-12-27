@@ -158,6 +158,8 @@ progress { width: 90px; accent-color: var(--accent); }
 .login { min-height: 100dvh; width: min(360px, calc(100vw - 48px)); margin: auto; display: grid; align-content: center; gap: 16px; }
 
 /* Trends */
+.radar .nudge a { color: inherit; }
+.radar .row a { flex: none; }
 .add-trend { display: flex; flex-wrap: wrap; gap: 8px; }
 .add-trend input { flex: 1 1 260px; width: auto; }
 .add-trend select, .trend select { width: auto; }
@@ -202,7 +204,7 @@ progress { width: 90px; accent-color: var(--accent); }
 .ab { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr)); gap: 12px; }
 .ab > div { display: grid; gap: 6px; align-content: start; padding: 12px; border-radius: 14px; background: var(--inset); }
 .ab > .won { box-shadow: inset 0 0 0 2px var(--green); }
-.connection { display: grid; gap: 10px; padding: 14px 0; border-bottom: 1px solid var(--inset); }
+.connection { display: grid; width: 100%; gap: 10px; padding: 14px 0; border-bottom: 1px solid var(--inset); }
 .ok { color: var(--green); font-size: 14px; font-weight: 700; }
 
 @media (max-width: 760px) {

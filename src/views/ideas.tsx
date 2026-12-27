@@ -6,6 +6,7 @@ import { accountOptions, Select, TextArea } from '../ui/controls.tsx'
 import { Icon } from '../ui/icons.tsx'
 import { Attachments } from '../ui/media.tsx'
 import { planDay } from './plan.tsx'
+import { Radar } from './radar.tsx'
 import { AddTrend, OurTrends } from './trends.tsx'
 
 type Tab = 'free' | 'trends' | 'used'
@@ -30,7 +31,7 @@ export function Ideas() {
         </div>
         {tab !== 'trends' && <button type="button" onClick={() => { setTab('free'); void attempt(() => insert('ideas', { title: '' })) }}><Icon name="plus" size={16} />Новая идея</button>}
       </div>
-      {tab === 'trends' && <><AddTrend /><OurTrends /></>}
+      {tab === 'trends' && <><AddTrend /><Radar /><OurTrends /></>}
       {!shown.length && <p class="muted">{EMPTY[tab]}</p>}
       <div class="cards">{shown.map((i) => <IdeaCard key={i.id} idea={i} />)}</div>
     </div>
