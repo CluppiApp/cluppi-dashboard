@@ -79,7 +79,7 @@ function Day({ posts: all }: { posts: Post[] }) {
         <input type="date" aria-label="Перейти к дню" value={day} onChange={(e) => { if (e.currentTarget.value) planDay.value = e.currentTarget.value }} />
         <AddPost />
       </div>
-      <div class="cards">{list.map((p) => <PostCard key={p.id} post={p} />)}</div>
+      <div class="cards even">{list.map((p) => <PostCard key={p.id} post={p} />)}</div>
     </>
   )
 }

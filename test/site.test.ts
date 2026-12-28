@@ -111,7 +111,7 @@ test('the site, from the login to the numbers', { skip }, async (t) => {
     await press('Pinterest', '.chips')
     await page.waitForFunction(() => document.querySelectorAll('.card').length === 1)
     assert.ok(!(await page.$eval('.chips', (c) => (c as HTMLElement).innerText)).includes('Instagram @blind_designer_'))
-    await page.$eval('.card details', (d) => { (d as HTMLDetailsElement).open = true })
+    await page.$eval('.card .about', (d) => { (d as HTMLDetailsElement).open = true })
     assert.deepEqual(await page.$$eval('.card select[aria-label="Формат"] option', (o) => o.map((x) => x.textContent)), ['Пин', 'Видео-пин', 'Идея-пин'])
     await page.locator('.card .idea-title').fill('x'.repeat(101))
     await page.waitForFunction(() => document.querySelector('.card .counter.over')?.textContent === '101 / 100')
@@ -142,6 +142,8 @@ test('the site, from the login to the numbers', { skip }, async (t) => {
     await shot('files')
     await page.goto(`${base}#/plan`)
     await day('2027-01-03')
+    await see('нужна живая иконка')
+    await press('Ответы в цепочке', '.card:has(.chain em)')
     await press('Прикрепить живую иконку')
     await page.waitForSelector('.reply .thumbs li')
     assert.equal((await sql('select 1 from attachments where reply_id is not null')).length, 1)
@@ -165,6 +167,7 @@ test('the site, from the login to the numbers', { skip }, async (t) => {
     await page.locator('.published input[type=url]').fill('https://www.threads.com/@x/post/1')
     await press('Сохранить', '.published')
     await saved()
+    await press('Вышел', '.numbers')
     await page.waitForSelector('.metrics')
     const inputs = await page.$$('.metrics input')
     await inputs[0].type('200'); await inputs[1].type('10')
@@ -176,19 +179,25 @@ test('the site, from the login to the numbers', { skip }, async (t) => {
 
   await t.test('chain, new post, deleting', async () => {
     const before = await page.$$eval('.reply', (r) => r.length)
+    await page.$eval('.card .chain', (d) => { (d as HTMLDetailsElement).open = true })
     await press('Ответ в цепочку', '.card')
     await page.waitForFunction((n) => document.querySelectorAll('.reply').length === n + 1, {}, before)
     await press('Новый пост')
-    await page.waitForFunction(() => [...document.querySelectorAll<HTMLTextAreaElement>('.card > textarea.text')].some((x) => !x.value))
+    await page.waitForFunction(() => [...document.querySelectorAll<HTMLTextAreaElement>('.card .main > textarea.text')].some((x) => !x.value))
     const id = (await sql('select id from posts order by created_at desc limit 1'))[0].id
     await page.evaluate(() => {
-      const card = [...document.querySelectorAll('.card')].find((c) => !c.querySelector<HTMLTextAreaElement>(':scope > textarea.text')!.value)!
-      card.querySelector('details')!.open = true
+      const card = [...document.querySelectorAll('.card')].find((c) => !c.querySelector<HTMLTextAreaElement>(':scope .main > textarea.text')!.value)!
+      card.querySelector<HTMLDetailsElement>('.about')!.open = true
       card.querySelector<HTMLButtonElement>('.fields .danger')!.click()
     })
-    await page.waitForFunction(() => ![...document.querySelectorAll<HTMLTextAreaElement>('.card > textarea.text')].some((x) => !x.value))
+    await page.waitForFunction(() => ![...document.querySelectorAll<HTMLTextAreaElement>('.card .main > textarea.text')].some((x) => !x.value))
     assert.equal((await sql(`select 1 from posts where id = '${id}'`)).length, 0)
     await day('2026-12-28')
+    await sql(`update posts set status = 'published', published_at = now() where id = (select id from posts where date = '2026-12-28' and account_id = 'threads_cluppi' order by time limit 1)`)
+    await page.goto('about:blank'); await page.goto(`${base}#/plan`)
+    await press('День'); await day('2026-12-28')
+    const heights = await page.$$eval('.even > .card', (c) => c.map((x) => x.getBoundingClientRect().height))
+    assert.ok(Math.max(...heights) - Math.min(...heights) < 130, `cards of a day: ${heights}`)
     await shot('day')
   })
 

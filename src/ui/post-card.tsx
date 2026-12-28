@@ -21,7 +21,7 @@ export function PostCard({ post }: { post: Post }) {
   const pin = platform === 'pinterest'
 
   return (
-    <article class={`card st-${post.status}`}>
+    <article class={`card post st-${post.status}`}>
       <header>
         <input type="time" aria-label="Время по Киеву" value={post.time ?? ''}
           onChange={(e) => set({ time: e.currentTarget.value || null, time_note: '' })} />
@@ -31,6 +31,7 @@ export function PostCard({ post }: { post: Post }) {
           onChange={(v) => (v === 'published' ? setMarking(true) : set({ status: v as Post['status'] }))} />
       </header>
 
+      <div class="main">
       {pin && <>
         <TextArea class="idea-title" label="Заголовок пина" placeholder="Заголовок пина" value={post.title} onInput={(title) => set({ title })} />
         <Counter text={post.title} limit={PIN_TITLE_LIMIT} />
@@ -43,20 +44,23 @@ export function PostCard({ post }: { post: Post }) {
         <CopyButton text={post.text}>{pin ? 'Копировать описание' : 'Копировать текст'}</CopyButton>
         <Attachments owner={{ post_id: post.id }} />
       </div>
+      </div>
 
-      {chain.map((reply) => <ReplyBlock key={reply.id} reply={reply} platform={platform} />)}
+      {marking ? <MarkPublished post={post} onDone={() => setMarking(false)} /> : <div class="row foot">
+        {!out && <button type="button" class="primary" onClick={() => setMarking(true)}><Icon name="check" size={16} />Отметить как вышедший</button>}
+        {out && post.published_url && <a href={post.published_url} target="_blank" rel="noreferrer"><Icon name="link" size={16} />Открыть пост</a>}
+        {out && <button type="button" onClick={() => setMarking(true)}>{post.published_url ? 'Изменить' : 'Добавить ссылку'}</button>}
+      </div>}
 
-      {marking && <MarkPublished post={post} onDone={() => setMarking(false)} />}
-      {out && !marking && <Published post={post} onEdit={() => setMarking(true)} />}
-
-      <div class="row foot">
-        {!out && !marking && <button type="button" class="primary" onClick={() => setMarking(true)}><Icon name="check" size={16} />Отметить как вышедший</button>}
+      {out && <Published post={post} />}
+      {(!pin || chain.length > 0) && <details class="chain">
+        <summary>{chain.length ? `Ответы в цепочке: ${chain.length}` : 'Ответы в цепочке'}{chain.some((r) => wantsLive(r, platform)) && <em>нужна живая иконка</em>}</summary>
+        {chain.map((reply) => <ReplyBlock key={reply.id} reply={reply} platform={platform} />)}
         {!pin && <button type="button" onClick={() => attempt(() => insert('replies', {
           post_id: post.id, position: (chain.at(-1)?.position ?? -1) + 1, label: ['Первый ответ', 'Второй ответ'][chain.length] ?? `Ответ ${chain.length + 1}`,
         }))}><Icon name="plus" size={16} />Ответ в цепочку</button>}
-      </div>
-
-      <details>
+      </details>}
+      <details class="about">
         <summary>{[KINDS[post.kind], FORMATS[post.format], post.media_note].filter(Boolean).join(' · ')}{post.hint && <em>есть подсказка</em>}</summary>
         <div class="fields">
           <label>Дата<input type="date" value={post.date} onChange={(e) => {
@@ -95,11 +99,12 @@ function Counter({ text, limit }: { text: string; limit?: number }) {
   return <span class={`counter ${limit && length > limit ? 'over' : ''}`}>{length}{limit ? ` / ${limit}` : ''}</span>
 }
 
+/** The link to the App Store goes with the live icon. */
+const wantsLive = (reply: Reply, platform: string) => platform === 'threads' && reply.position === 0 && hasStoreLink(reply.text)
+  && !(attachmentsByOwner.value.get(reply.id) ?? []).some((a) => fileById.value.get(a.file_id)?.mime.startsWith('video/'))
+
 function ReplyBlock({ reply, platform }: { reply: Reply; platform: string }) {
   const live = files.value.find((f) => LIVE_ICON.test(f.name) && f.mime.startsWith('video/'))
-  const attached = (attachmentsByOwner.value.get(reply.id) ?? []).map((a) => fileById.value.get(a.file_id))
-  const wantsLive = platform === 'threads' && reply.position === 0 && hasStoreLink(reply.text)
-    && !attached.some((f) => f?.mime.startsWith('video/'))
   return (
     <section class="reply">
       <div class="reply-head">
@@ -110,7 +115,7 @@ function ReplyBlock({ reply, platform }: { reply: Reply; platform: string }) {
       </div>
       <TextArea class="text" label={reply.label || 'Ответ'} placeholder="Текст ответа" value={reply.text} onInput={(text) => patch('replies', reply.id, { text })} />
       <Counter text={reply.text} limit={TEXT_LIMITS[platform]} />
-      {wantsLive && (live
+      {wantsLive(reply, platform) && (live
         ? <button type="button" class="nudge" onClick={() => attempt(() => attach(live, { reply_id: reply.id }))}><Icon name="film" size={16} />Прикрепить живую иконку</button>
         : <p class="nudge">К ссылке нужна живая иконка: загрузи cluppi-icon-live.mp4 в «Файлы»</p>)}
       <div class="row">
@@ -143,13 +148,15 @@ function MarkPublished({ post, onDone }: { post: Post; onDone: () => void }) {
   )
 }
 
-function Published({ post, onEdit }: { post: Post; onEdit: () => void }) {
+function Published({ post }: { post: Post }) {
   const saved = metricsByPost.value.get(post.id)
   const [draft, setDraft] = useState<Partial<Record<MetricKey, string>>>({})
   const value = (k: MetricKey) => draft[k] ?? (saved?.[k] ?? '').toString()
   const at = post.published_at ? kyivFromISO(post.published_at) : null
   const rate = saved && engagement(saved)
   return (
+    <details class="numbers">
+    <summary>{[at && `Вышел ${at.day.split('-').reverse().slice(0, 2).join('.')} в ${at.time}`, saved?.views != null && `${saved.views.toLocaleString('ru-RU')} просмотров`].filter(Boolean).join(' · ') || 'Цифры'}</summary>
     <form class="published" onSubmit={(e) => {
       e.preventDefault()
       const numbers = Object.fromEntries((Object.keys(METRIC_NAMES) as MetricKey[]).map((k) => [k, value(k) === '' ? null : Number(value(k))]))
@@ -159,12 +166,7 @@ function Published({ post, onEdit }: { post: Post; onEdit: () => void }) {
         say('Цифры сохранены')
       })
     }}>
-      <div class="row full">
-        {post.published_url && <a href={post.published_url} target="_blank" rel="noreferrer"><Icon name="link" size={16} />Открыть пост</a>}
-        {at && <span class="muted">{at.day.split('-').reverse().slice(0, 2).join('.')} в {at.time}</span>}
-        <button type="button" onClick={onEdit}>{post.published_url ? 'Изменить' : 'Добавить ссылку'}</button>
-        {rate != null && <span class="rate">Вовлечённость {(rate * 100).toFixed(1).replace('.', ',')}%</span>}
-      </div>
+      {rate != null && <span class="rate full">Вовлечённость {(rate * 100).toFixed(1).replace('.', ',')}%</span>}
       <div class="metrics full">
         {(Object.keys(METRIC_NAMES) as MetricKey[]).map((k) => (
           <label key={k}>{METRIC_NAMES[k]}<input type="number" inputMode="numeric" min="0" max="2000000000" step="1" value={value(k)}
@@ -173,5 +175,6 @@ function Published({ post, onEdit }: { post: Post; onEdit: () => void }) {
       </div>
       {Object.keys(draft).length > 0 && <button class="primary">Сохранить цифры</button>}
     </form>
+    </details>
   )
 }
