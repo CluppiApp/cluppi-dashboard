@@ -95,8 +95,8 @@ label input, label select, label textarea { color: var(--text); font-size: 16px;
 
 /* Status: a colour and always the word next to it (in the week table: the legend and the tooltip). */
 .st-idea { --st: var(--violet); } .st-planned { --st: var(--muted); } .st-needs_media { --st: var(--amber); }
-.st-ready { --st: var(--text); } .st-scheduled { --st: var(--blue); } .st-waiting_app_review { --st: #ffe08a; }
-.st-published { --st: var(--green); } .st-failed { --st: var(--red); }
+.st-ready { --st: var(--green); } .st-scheduled { --st: var(--blue); } .st-waiting_app_review { --st: #ffe08a; }
+.st-published { --st: var(--text); } .st-failed { --st: var(--red); }
 .card select.status { color: var(--st); }
 .status option { color: var(--text); }
 
