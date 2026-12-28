@@ -72,6 +72,8 @@ label input, label select, label textarea { color: var(--text); font-size: 16px;
 .card { display: grid; gap: 10px; padding: 14px; border-radius: 20px; background: var(--surface); grid-template-columns: minmax(0, 1fr); }
 .card.post { display: flex; flex-direction: column; }
 .post > .main { flex: 1; display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; gap: 10px; }
+.pin-more { display: grid; gap: 10px; }
+.pin-more > summary { cursor: pointer; padding: 6px 4px; font-size: 14px; color: var(--muted); }
 .post > details { border-top: 1px solid var(--inset); margin-bottom: -10px; }
 .post > details[open] > :last-child { margin-bottom: 10px; }
 .post > .chain > .reply { margin-bottom: 12px; }

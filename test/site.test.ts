@@ -113,6 +113,7 @@ test('the site, from the login to the numbers', { skip }, async (t) => {
     assert.ok(!(await page.$eval('.chips', (c) => (c as HTMLElement).innerText)).includes('Instagram @blind_designer_'))
     await page.$eval('.card .about', (d) => { (d as HTMLDetailsElement).open = true })
     assert.deepEqual(await page.$$eval('.card select[aria-label="Формат"] option', (o) => o.map((x) => x.textContent)), ['Пин', 'Видео-пин', 'Идея-пин'])
+    await page.$eval('.card .pin-more', (d) => { (d as HTMLDetailsElement).open = true })
     await page.locator('.card .idea-title').fill('x'.repeat(101))
     await page.waitForFunction(() => document.querySelector('.card .counter.over')?.textContent === '101 / 100')
     await page.locator('.card .idea-title').fill('Never forget the plants again')

@@ -38,12 +38,18 @@ export function PostCard({ post }: { post: Post }) {
       </>}
       <TextArea class="text" label={pin ? 'Описание пина' : 'Текст поста'} placeholder={pin ? 'Описание пина' : 'Текст поста'} value={post.text} onInput={(text) => set({ text })} />
       <Counter text={post.text} limit={TEXT_LIMITS[platform]} />
-      {pin && <PinFields post={post} />}
-      <div class="row">
-        {pin && <CopyButton text={post.title}>Копировать заголовок</CopyButton>}
-        <CopyButton text={post.text}>{pin ? 'Копировать описание' : 'Копировать текст'}</CopyButton>
+      {pin ? <details class="pin-more">
+        <summary>Ссылка, доска, файлы</summary>
+        <PinFields post={post} />
+        <div class="row">
+          <CopyButton text={post.title}>Копировать заголовок</CopyButton>
+          <CopyButton text={post.text}>Копировать описание</CopyButton>
+          <Attachments owner={{ post_id: post.id }} />
+        </div>
+      </details> : <div class="row">
+        <CopyButton text={post.text}>Копировать текст</CopyButton>
         <Attachments owner={{ post_id: post.id }} />
-      </div>
+      </div>}
       </div>
 
       {marking ? <MarkPublished post={post} onDone={() => setMarking(false)} /> : <div class="row foot">
