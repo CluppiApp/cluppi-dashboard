@@ -150,3 +150,14 @@ test('the token and its functions are closed to the site; strangers see no conne
   assert.equal((await call({ action: 'disconnect', account_id: 'threads_cluppi' })).status, 200)
   assert.equal((await rows(`select 1 from vault.secrets where name like '%threads_cluppi'`)).length, 0)
 })
+
+test('the frequent match: marks the post with its link, asks no numbers', async () => {
+  await db.client.query(`insert into posts (user_id, account_id, date, text, status) values ('${OWNER}', 'threads_cluppi', '${ago(1).slice(0, 10)}', 'Frequent words here', 'planned')`)
+  assert.equal((await call({ action: 'connect', account_id: 'threads_cluppi', token: TOKEN.threads_cluppi })).status, 200)
+  meta.threads = [post('F1', 'Frequent words here', 1, { views: 9, likes: 1 })]
+  const before = meta.calls.length
+  const r = await call({ action: 'sync', user_id: OWNER, account_id: 'threads_cluppi', numbers: false })
+  assert.equal(r.status, 200)
+  assert.equal(meta.calls.slice(before).filter((c) => c.includes('/F1')).length, 0)
+  assert.deepEqual(await db.client.query(`select status, published_url from posts where text = 'Frequent words here'`).then((x: any) => x.rows), [{ status: 'published', published_url: 'https://www.threads.com/@cluppi.app/post/F1' }])
+})

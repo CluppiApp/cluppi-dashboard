@@ -56,7 +56,7 @@ export async function handle(req: Request, deps: Deps): Promise<Response> {
       return reply(200, { ok: true })
     }
     if (body.action === 'sync') {
-      try { return reply(200, await sync()) } catch (e) {
+      try { return reply(200, await sync(body.numbers !== false)) } catch (e) {
         await deps.rpc('sync_failed', { ...who, p_error: e instanceof MetaError ? e.message : 'Сбой при обновлении' })
         throw e
       }
@@ -68,7 +68,8 @@ export async function handle(req: Request, deps: Deps): Promise<Response> {
     return reply(500, { error: 'Сбой на сервере' })
   }
 
-  async function sync() {
+  /** `numbers: false` (the frequent job): only the match of the posts, no numbers, so it costs no calls per post. */
+  async function sync(withNumbers = true) {
     const since = new Date(Date.now() - DAYS * 86_400_000).toISOString().slice(0, 10)
     const input = await deps.rpc('sync_input', { ...who, p_since: since })
     if (!input?.token) throw new MetaError('Аккаунт не подключён')
@@ -89,7 +90,7 @@ export async function handle(req: Request, deps: Deps): Promise<Response> {
     const known = match(media, input.posts)
     const numbers = new Map<string, Numbers>()
     let missed = 0
-    await inParallel(media, 6, async (m) => {
+    if (withNumbers) await inParallel(media, 6, async (m) => {
       try { numbers.set(m.id, await meta.numbers(m.id)) } catch (e) {
         // A post without numbers is skipped; a dead token or a limit stops everything.
         if ([190, 4, 17, 32, 613].includes((e as MetaError).code ?? 0)) throw e
