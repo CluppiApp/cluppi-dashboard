@@ -99,7 +99,7 @@ export async function handle(req: Request, deps: Deps): Promise<Response> {
     })
     const items = media.map((m) => ({
       media_id: m.id, post_id: known.get(m.id) ?? null, permalink: m.permalink, at: m.at, text: m.text, format: m.format,
-      kind: /cluppi/i.test(m.text) ? 'about_cluppi' : 'light', metrics: numbers.get(m.id) ?? null,
+      kind: /cluppi/i.test(m.text) ? 'about_cluppi' : 'light', metrics: numbers.get(m.id) ?? null, topic: m.topic ?? '',
     }))
     const before = new Map<string, string>(input.posts.map((p: { id: string; status: string }) => [p.id, p.status]))
     const result = {

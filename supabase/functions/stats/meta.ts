@@ -2,7 +2,7 @@
 
 export type Platform = 'threads' | 'instagram'
 export interface Media {
-  id: string; permalink: string | null; text: string; at: string; format: 'text' | 'photo' | 'carousel' | 'reel'
+  id: string; permalink: string | null; text: string; at: string; topic: string | null; format: 'text' | 'photo' | 'carousel' | 'reel'
 }
 export type Numbers = Partial<Record<'views' | 'likes' | 'comments' | 'reposts' | 'saves' | 'shares' | 'quotes' | 'reach', number>>
 export interface PlanPost {
@@ -68,7 +68,7 @@ export function metaClient(platform: Platform, token: string, fetcher: typeof fe
     /** Own posts, the newest first, back to the day `since`. */
     async posts(since: string): Promise<Media[]> {
       const edge = platform === 'threads' ? 'threads' : 'media'
-      let fields = platform === 'threads' ? 'id,permalink,text,timestamp,media_type' : 'id,permalink,caption,timestamp,media_type'
+      let fields = platform === 'threads' ? 'id,permalink,text,timestamp,media_type,topic_tag' : 'id,permalink,caption,timestamp,media_type'
       const owner = await me()
       const found: Media[] = []
       let after = ''
@@ -86,7 +86,7 @@ export function metaClient(platform: Platform, token: string, fetcher: typeof fe
           if (r.media_type === 'REPOST_FACADE' || !r.timestamp) continue
           const at = new Date(r.timestamp.replace(/([+-]\d\d)(\d\d)$/, '$1:$2')).toISOString()
           if (at.slice(0, 10) >= since) found.push({
-            id: r.id, permalink: r.permalink ?? null, text: r.text ?? r.caption ?? '', at,
+            id: r.id, permalink: r.permalink ?? null, text: r.text ?? r.caption ?? '', at, topic: r.topic_tag ?? null,
             format: ({ IMAGE: 'photo', VIDEO: 'reel', CAROUSEL_ALBUM: 'carousel' } as const)[r.media_type as 'IMAGE'] ?? 'text',
           })
         }

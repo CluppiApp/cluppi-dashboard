@@ -9,7 +9,7 @@ export interface Account { id: AccountId; platform: string; handle: string; lang
 export interface Post {
   id: string; account_id: AccountId; date: string; time: string | null; time_note: string
   kind: Kind; format: Format; title: string; text: string; link: string; board: string; media_note: string; hint: string; status: Status
-  published_url: string | null; published_at: string | null
+  published_url: string | null; published_at: string | null; topic_seen: string | null
 }
 export interface Reply { id: string; post_id: string; position: number; label: string; text: string }
 export interface Idea {

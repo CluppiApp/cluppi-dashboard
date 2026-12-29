@@ -163,6 +163,9 @@ function Published({ post }: { post: Post }) {
   return (
     <details class="numbers">
     <summary>{[at && `Вышел ${at.day.split('-').reverse().slice(0, 2).join('.')} в ${at.time}`, saved?.views != null && `${saved.views.toLocaleString('ru-RU')} просмотров`].filter(Boolean).join(' · ') || 'Цифры'}</summary>
+    {post.status === 'published' && post.account_id.startsWith('threads') && (post.topic_seen
+      ? <p class="topic">Тема в Threads: {post.topic_seen}</p>
+      : <p class="topic warn">Тег темы не найден: пост, похоже, не попал в комьюнити</p>)}
     <form class="published" onSubmit={(e) => {
       e.preventDefault()
       const numbers = Object.fromEntries((Object.keys(METRIC_NAMES) as MetricKey[]).map((k) => [k, value(k) === '' ? null : Number(value(k))]))

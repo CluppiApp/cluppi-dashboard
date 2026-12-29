@@ -161,3 +161,12 @@ test('the frequent match: marks the post with its link, asks no numbers', async 
   assert.equal(meta.calls.slice(before).filter((c) => c.includes('/F1')).length, 0)
   assert.deepEqual(await db.client.query(`select status, published_url from posts where text = 'Frequent words here'`).then((x: any) => x.rows), [{ status: 'published', published_url: 'https://www.threads.com/@cluppi.app/post/F1' }])
 })
+
+test('the topic tag: the community of a Threads post is kept, a post without one is marked empty', async () => {
+  await db.client.query(`insert into posts (user_id, account_id, date, text, status) values ('${OWNER}', 'threads_cluppi', '${ago(1).slice(0, 10)}', 'Topic words here', 'planned')`)
+  assert.equal((await call({ action: 'connect', account_id: 'threads_cluppi', token: TOKEN.threads_cluppi })).status, 200)
+  meta.threads = [{ ...post('T1', 'Topic words here', 1, null), topic_tag: 'Productivity' }, { ...post('T2', 'Loose post, no tag', 1, null), topic_tag: undefined }]
+  assert.equal((await call({ action: 'sync', user_id: OWNER, account_id: 'threads_cluppi', numbers: false })).status, 200)
+  assert.deepEqual(await rows(`select text, topic_seen from posts where text = 'Topic words here'`), [{ text: 'Topic words here', topic_seen: 'Productivity' }])
+  assert.deepEqual(await rows(`select topic_seen from posts where published_url like '%/T2'`), [{ topic_seen: '' }])
+})
